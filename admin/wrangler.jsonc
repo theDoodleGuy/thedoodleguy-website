@@ -1,0 +1,19 @@
+{
+  "$schema": "https://unpkg.com/wrangler/config-schema.json",
+  // The private blog manager. It refuses everyone until Cloudflare Access is switched on for it. See README, "Blog manager".
+  "name": "thedoodleguy-editor",
+  "main": "worker.mjs",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": true,
+  "preview_urls": false,
+  "assets": { "directory": "./public", "binding": "ASSETS", "run_worker_first": true },
+  // Publishes any post whose time has come.
+  "triggers": { "crons": ["*/5 * * * *"] },
+  "observability": { "enabled": true },
+  // Drafts and scheduled posts live here, not in this repository, because this repository is public.
+  "d1_databases": [{ "binding": "DB", "database_name": "thedoodleguy-drafts" }],
+  // Secrets, kept out of this public file: GITHUB_TOKEN (this repository only: Contents read and write),
+  // ACCESS_TEAM and ACCESS_AUD (which Cloudflare Access sign-in to trust).
+  "vars": { "GITHUB_REPO": "theDoodleGuy/thedoodleguy-website", "GITHUB_BRANCH": "main", "SITE_URL": "https://thedoodleguy.com" }
+}

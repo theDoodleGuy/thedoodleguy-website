@@ -1,3 +1,6 @@
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
+
 export default function (eleventyConfig) {
   // Changes on every build so browsers fetch the new stylesheet (cache-busting)
   eleventyConfig.addGlobalData("buildTime", Date.now());
@@ -5,6 +8,14 @@ export default function (eleventyConfig) {
   // Copy static assets straight through to the built site
   eleventyConfig.addPassthroughCopy({ "src/css": "css" });
   eleventyConfig.addPassthroughCopy({ "src/CNAME": "CNAME" });
+  eleventyConfig.addPassthroughCopy({ "src/images": "images" });
+
+  // The version of a post's file, named the way Git names it. The blog manager
+  // reads these from /saved.json to tell when a change has reached the site.
+  eleventyConfig.addFilter("fileVersion", (path) => {
+    const file = readFileSync(path);
+    return createHash("sha1").update(`blob ${file.length}\0`).update(file).digest("hex");
+  });
 
   // Human-readable date, e.g. "14 April 2026"
   eleventyConfig.addFilter("readableDate", (dateObj) => {
@@ -12,6 +23,7 @@ export default function (eleventyConfig) {
       day: "numeric",
       month: "long",
       year: "numeric",
+      timeZone: "Europe/London",
     });
   });
 

@@ -6,6 +6,7 @@ _site/og/default.png for the home and blog pages. No need to touch this
 when adding posts.
 """
 
+import json
 import math
 import re
 import sys
@@ -102,7 +103,11 @@ def front_matter(md):
     data = {}
     for line in (m.group(1) if m else "").splitlines():
         k, _, v = line.partition(":")
-        data[k.strip()] = v.strip().strip('"').strip("'")
+        v = v.strip()
+        try:
+            data[k.strip()] = json.loads(v) if v.startswith('"') else v.strip("'")
+        except ValueError:
+            data[k.strip()] = v.strip('"')
     return data
 
 
