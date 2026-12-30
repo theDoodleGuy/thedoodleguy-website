@@ -22,7 +22,29 @@ Field notes on designers adapting to AI. Built with [Eleventy](https://www.11ty.
   - `CNAME` record for `www` pointing to `YOUR-GITHUB-USERNAME.github.io`
 - Back in GitHub Pages settings, tick **Enforce HTTPS** once the domain verifies (can take up to an hour)
 
-## Publishing a new blog post (no code)
+## Blog manager
+
+A private screen for writing, scheduling, editing and taking down posts, from a phone or computer. It lives in `admin/` and runs on Cloudflare, separately from the site.
+
+- **Published posts** are still the files in `src/posts/`. The blog manager changes them for you, and the site rebuilds in about 2 minutes. Pictures go in `src/images/`.
+- **Drafts and scheduled posts** are kept in a private Cloudflare database (D1), not here, because anyone can read this repository. A post is added here only when it goes live.
+- **Scheduling** is checked every five minutes. Times are UK times. If something fails, the post stays scheduled and is tried again.
+- A post with something the typing box can't hold (a table, code, other HTML) is shown as locked, so it can't be damaged.
+
+### Setting it up
+
+1. Cloudflare Workers Builds: connect this repository, no build command, deploy command `npx wrangler deploy -c admin/wrangler.jsonc`, and watch only `admin/*`. The database is made on the first deploy.
+2. Switch on Cloudflare Access for the Worker, for all traffic. Until then it refuses everyone.
+3. Add these secrets to the Worker. Never write them in this repository.
+   - `GITHUB_TOKEN`: a fine-grained GitHub token for this repository only, with Contents: read and write
+   - `ACCESS_TEAM`: the Access team address, `https://….cloudflareaccess.com`
+   - `ACCESS_AUD`: the audience tag of the Access application made in step 2
+
+### Checking it
+
+`npm test` checks the rules, scheduling and that every existing post can be edited without damage. `node test/editor/phone.mjs` runs through the whole thing in a phone-sized browser (needs Playwright). Both use a throwaway copy, never the real site.
+
+## Publishing a new blog post by hand
 
 1. On GitHub, open the `src/posts/` folder
 2. Click **Add file → Create new file**
@@ -46,7 +68,7 @@ and normal markdown for **bold**, *italics*, [links](https://example.com) and li
 
 5. Click **Commit changes** — the site rebuilds and publishes itself in ~1 minute
 
-**Scheduling:** give a post a future `date` and it stays hidden until that day. The site rebuilds automatically every morning (about 6am UK time), so it appears without you doing anything.
+**Scheduling:** give a post a future `date` and it stays hidden until that day. The site rebuilds automatically every morning (about 6am UK time), so it appears without you doing anything. The file itself can be read on GitHub straight away; use the blog manager to keep it private until then.
 
 `pillar` must be one of: `Adaptation`, `Tech Advances`, `Past Experience` (it drives the coloured tag and the blog filters).
 
@@ -98,4 +120,7 @@ src/
   _includes/        ← page templates (base, post, newsletter)
   _data/site.json   ← site name, URL, default description
   css/style.css     ← all styling
+  images/           ← pictures in posts
+admin/              ← the blog manager
+test/               ← its checks
 ```

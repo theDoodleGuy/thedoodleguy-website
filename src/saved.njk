@@ -1,0 +1,7 @@
+---
+permalink: /saved.json
+eleventyExcludeFromCollections: true
+---
+{ {%- for post in collections.posts %}{{ "," if not loop.first }}
+  "{{ post.fileSlug }}": "{{ post.inputPath | fileVersion }}"{% endfor %}
+}
