@@ -3,7 +3,6 @@ import { letterProblems, onlyLetter } from '../admin/public/letter.mjs';
 import { picturesIn } from '../admin/public/markdown.mjs';
 import { badTime } from '../admin/public/schedule.mjs';
 import { newsletter } from './letter.mjs';
-import { post } from './post-office.mjs';
 import { all, cleanEmail, first, now, run, validEmail } from './store.mjs';
 
 const CHANGED = 'This was changed or sent since you opened it. Reload the page to see how it is now.';
@@ -13,7 +12,7 @@ const imageNames = body => picturesIn(body).map(i => /^\/images\/([\w.-]+)$/.exe
 
 export async function desk(env, { method, pathname, searchParams, body, me, takePicture }) {
   const go = `${method} ${pathname}`;
-  if (go === 'GET /api/letters') return { letters: await all(env, 'SELECT * FROM letters'), people: await count(env), me, ready: { sending: !!(env.RESEND_API_KEY && env.FROM), address: !!env.POSTAL_ADDRESS }, from: env.FROM || '' };
+  if (go === 'GET /api/letters') return { letters: await all(env, 'SELECT * FROM letters'), people: await count(env), me, ready: { sending: !!(env.NEWSLETTER && env.FROM), address: !!env.POSTAL_ADDRESS }, from: env.FROM || '' };
   if (go === 'POST /api/letter/save') return saveLetter(env, body, takePicture);
   if (go === 'POST /api/letter/delete') {
     const l = await first(env, 'SELECT body FROM letters WHERE id = ?', String(body.id));
@@ -22,10 +21,11 @@ export async function desk(env, { method, pathname, searchParams, body, me, take
     return { ok: true };
   }
   if (go === 'POST /api/letter/test') {
-    if (!env.RESEND_API_KEY || !env.FROM) refuse('Sending isn’t set up yet.', 503);
+    if (!env.NEWSLETTER || !env.FROM) refuse('Sending isn’t set up yet.', 503);
     const l = onlyLetter(body.letter), wrong = letterProblems(l, false); if (wrong.length) refuse(wrong.join(' '));
     await keepPictures(env, l.body, takePicture);
-    await post(env, { to: me, subject: `[Test] ${l.subject}`, ...newsletter(l, { site: env.SITE_URL, media: env.MEDIA_URL, address: env.POSTAL_ADDRESS, unsubscribe: null }) });
+    const sent = await env.NEWSLETTER.fetch('https://newsletter.internal/test', { method: 'POST', body: JSON.stringify({ to: me, subject: `[Test] ${l.subject}`, ...newsletter(l, { site: env.SITE_URL, media: env.MEDIA_URL, address: env.POSTAL_ADDRESS, unsubscribe: null }) }) });
+    if (!sent.ok) refuse('The test didn’t go. Try again in a few minutes.', 502);
     return { to: me };
   }
   if (go === 'GET /api/people') {
@@ -50,7 +50,7 @@ async function saveLetter(env, { how, from, letter, send_at }, takePicture) {
   const l = onlyLetter(letter), at = how === 'scheduled' ? send_at : how === 'now' ? now() : null;
   const wrong = [...(how === 'scheduled' ? badTime(at).map(w => w.replace('goes live', 'goes out')) : []), ...letterProblems(l, how !== 'draft')];
   if (wrong.length) refuse(wrong.join(' '));
-  if (how !== 'draft' && !(env.RESEND_API_KEY && env.FROM)) refuse('Sending isn’t set up yet, so save it as a draft for now.', 503);
+  if (how !== 'draft' && !(env.NEWSLETTER && env.FROM)) refuse('Sending isn’t set up yet, so save it as a draft for now.', 503);
   await keepPictures(env, l.body, takePicture);
   if (how !== 'draft') for (const n of imageNames(l.body)) if (!await first(env, 'SELECT 1 AS yes FROM pictures WHERE name = ?', n)) refuse('One of the pictures didn’t arrive. Remove it, then add it again.');
   const state = how === 'draft' ? 'draft' : 'scheduled';

@@ -13,8 +13,12 @@ const WEEK = 7 * 86400e3, THANKS = 'Nearly there. Check your inbox for an email 
 export default {
   async fetch(request, env) {
     const { pathname, host } = new URL(request.url), go = `${request.method} ${pathname}`;
-    // The blog manager's timer calls this every five minutes. Only our own Workers can use that name, so nobody outside can.
-    if (host === 'timer.internal') { await this.scheduled({ scheduledTime: Date.now() }, env); return new Response('Done'); }
+    // The blog manager calls these: its timer every five minutes, and a test email when asked for one. Only our own
+    // Workers can use that name, so nobody outside can.
+    if (host === 'newsletter.internal') {
+      if (go === 'POST /test') { const mail = await request.json(); return post(env, mail).then(() => new Response('Sent'), e => { console.error('Test not sent', e.message); return new Response('Not sent', { status: 502 }); }); }
+      await this.scheduled({ scheduledTime: Date.now() }, env); return new Response('Done');
+    }
     const headers = { 'Access-Control-Allow-Origin': env.SITE_URL, Vary: 'Origin', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'X-Robots-Tag': 'noindex' };
     const say = (status, body) => Response.json(body, { status, headers });
     try {

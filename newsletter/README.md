@@ -25,7 +25,7 @@ Sign-ups, the subscriber list, writing and scheduled sending, all in the blog ma
 2. Make a Turnstile widget for the site.
 3. Deploy with `npx wrangler deploy -c newsletter/wrangler.jsonc` (it also has its own Workers Build, which does this on every change), then add the secrets listed in that file. `LINK_SECRET` is any long random text.
 4. At Resend, add a webhook to `/resend` on this Worker for `contact.updated`, `contact.topics.updated`, `email.bounced` and `email.complained`. Its signing secret is `WEBHOOK_SECRET`.
-5. Add `RESEND_API_KEY` (sending only) and `POSTAL_ADDRESS` to the blog manager's Worker. Its Workers Build must also watch `newsletter/*`, and it needs the `NEWSLETTER` service binding.
+5. Add `POSTAL_ADDRESS` to the blog manager's Worker. Its Workers Build must also watch `newsletter/*`, and it needs the `NEWSLETTER` service binding.
 6. Put the Turnstile site key in `src/_data/site.json` as `newsletter.check`. The site's form uses the old Google Form until then.
 7. Before inviting anyone, join with your own address, send a real newsletter to a list of one, and check that it arrives, that the email app shows its own unsubscribe option, and that unsubscribing takes you off the list.
 
