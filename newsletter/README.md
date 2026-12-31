@@ -23,7 +23,7 @@ Sign-ups, the subscriber list, writing and scheduled sending, all in the blog ma
 
 1. At Resend, add the domain and its DNS records, then make a segment and a topic (default: opt-in, visibility: private) for this brand. Put their numbers in `wrangler.jsonc`.
 2. Make a Turnstile widget for the site.
-3. Deploy with `npx wrangler deploy -c newsletter/wrangler.jsonc`, then add the secrets listed in that file. `LINK_SECRET` is any long random text.
+3. Deploy with `npx wrangler deploy -c newsletter/wrangler.jsonc` (the blog manager's Workers Build does this too, on every change), then add the secrets listed in that file. `LINK_SECRET` is any long random text.
 4. At Resend, add a webhook to `/resend` on this Worker for `contact.updated`, `contact.topics.updated`, `email.bounced` and `email.complained`. Its signing secret is `WEBHOOK_SECRET`.
 5. Add `RESEND_API_KEY` (sending only) and `POSTAL_ADDRESS` to the blog manager's Worker. Its Workers Build must also watch `newsletter/*`.
 6. Put the Turnstile site key in `src/_data/site.json` as `newsletter.check`. The site's form uses the old Google Form until then.
