@@ -40,16 +40,22 @@
     var frame = document.getElementById('newsletter-frame'), label = document.getElementById('newsletter-check-label');
     var button = form.querySelector('button'), token = '', widget = null, waiting = false;
     // The robot check loads only when someone starts using the form.
-    form.addEventListener('focusin', load); form.addEventListener('submit', function (e) { e.preventDefault(); load(); button.disabled = true; button.textContent = 'Joining…'; if (token) send(); else waiting = true; });
+    form.addEventListener('focusin', load); form.addEventListener('submit', function (e) { e.preventDefault(); load(); button.disabled = true; button.textContent = 'Joining…'; if (token) send(); else { waiting = true; ask(); } });
     function load() {
       if (widget !== null) return; widget = '';
       window.newsletterReady = function () { widget = turnstile.render(box, { sitekey: form.dataset.check, appearance: 'interaction-only', theme: 'light', size: matchMedia('(max-width: 480px)').matches ? 'compact' : 'flexible',
-        'before-interactive-callback': function () { frame.classList.add('is-open'); label.textContent = 'you’re not a robot, are you?'; }, 'after-interactive-callback': function () { label.textContent = 'thanks, human.'; },
+        'before-interactive-callback': function () { frame.classList.add('is-open'); label.textContent = 'you’re not a robot, are you?'; ask(); }, 'after-interactive-callback': function () { frame.classList.remove('is-asking'); label.textContent = 'thanks, human.'; if (waiting) { button.disabled = true; button.textContent = 'Joining…'; } },
         callback: function (t) { token = t; if (waiting) { waiting = false; send(); } }, 'expired-callback': function () { token = ''; }, 'error-callback': function () { if (waiting) { waiting = false; done('That didn’t load. Reload the page and try again.'); } } }); };
       var s = document.createElement('script'); s.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit&onload=newsletterReady';
       s.onerror = function () { widget = null; if (waiting) { waiting = false; done('That didn’t load. Check your connection and try again.'); } }; document.head.append(s);
     }
-    function again() { frame.classList.remove('is-open'); turnstile.reset(widget); }
+    // They pressed Join but still have the box to tick: say so, instead of sitting on "Joining…". Ticking it then joins them.
+    function ask() {
+      if (!waiting || !frame.classList.contains('is-open')) return;
+      button.disabled = false; button.textContent = 'Tick the box first'; label.textContent = 'tick this box to join';
+      frame.classList.remove('is-asking'); void frame.offsetWidth; frame.classList.add('is-asking'); frame.scrollIntoView({ block: 'center' });
+    }
+    function again() { frame.classList.remove('is-open', 'is-asking'); turnstile.reset(widget); }
     function done(words) { said.textContent = words; button.disabled = false; button.textContent = 'Join the list'; }
     function send() {
       var body = JSON.stringify({ email: form.elements.email.value, website: form.elements.website.value, check: token }); token = '';
