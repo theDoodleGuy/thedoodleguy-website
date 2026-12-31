@@ -235,3 +235,13 @@ a:focus-visible, button:focus-visible { outline: 3px solid var(--blue); outline-
 .footer-made a { color: var(--paper); font-weight: 700; text-decoration: none;
                  border-bottom: 2px solid var(--yellow); padding-bottom: 1px; }
 .footer-made a:hover { background: var(--yellow); color: var(--ink); }
+
+/* Newsletter form that uses our own list */
+.signup[hidden] { display: none; }
+.trap { position: absolute; left: -9999px; }
+.said { font-weight: 700; margin-top: 14px; }
+.said:empty { display: none; }
+.confirm { max-width: 640px; padding: 56px 0 20px; }
+.confirm h1 { font-size: clamp(2.2rem, 6vw, 3.4rem); margin-bottom: 18px; }
+.confirm h2 { font-size: 1.5rem; margin: 44px 0 10px; }
+.confirm p { margin-bottom: 14px; }

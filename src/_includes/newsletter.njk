@@ -12,6 +12,39 @@
        concrete thing to try. Written by a career designer turned product manager who's living
        the adaptation, not a content farm.</p>
 
+    {% set checkKey = site.newsletter.check or newsletterCheck %}
+    {% if checkKey %}
+    {# Sends the address to our own newsletter Worker, which emails them a button to press. See newsletter/README.md. #}
+    <form class="signup" id="newsletter-form" data-api="{{ site.newsletter.api }}" data-check="{{ checkKey }}">
+      <input type="email" name="email" placeholder="you@studio.com" aria-label="Email address" autocomplete="email" required>
+      <input class="trap" type="text" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
+      <button class="btn btn-ink" type="submit">Join the list</button>
+      <div id="newsletter-check"></div>
+    </form>
+    <p id="newsletter-said" class="said" role="status"></p>
+    <p class="hand note">ps. it's free. your inbox will survive. <a href="/newsletter/">what happens to your address</a></p>
+  </div>
+</section>
+<script>
+  (function () {
+    var form = document.getElementById('newsletter-form'), said = document.getElementById('newsletter-said'), box = document.getElementById('newsletter-check');
+    var button = form.querySelector('button'), token = '', widget = null, waiting = false;
+    // The robot check loads only when someone starts using the form.
+    form.addEventListener('focusin', load); form.addEventListener('submit', function (e) { e.preventDefault(); load(); button.disabled = true; button.textContent = 'Joining…'; if (token) send(); else waiting = true; });
+    function load() {
+      if (widget !== null) return; widget = '';
+      window.newsletterReady = function () { widget = turnstile.render(box, { sitekey: form.dataset.check, appearance: 'interaction-only', callback: function (t) { token = t; if (waiting) { waiting = false; send(); } }, 'expired-callback': function () { token = ''; }, 'error-callback': function () { if (waiting) { waiting = false; done('That didn’t load. Reload the page and try again.'); } } }); };
+      var s = document.createElement('script'); s.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit&onload=newsletterReady';
+      s.onerror = function () { widget = null; if (waiting) { waiting = false; done('That didn’t load. Check your connection and try again.'); } }; document.head.append(s);
+    }
+    function done(words) { said.textContent = words; button.disabled = false; button.textContent = 'Join the list'; }
+    function send() {
+      var body = JSON.stringify({ email: form.elements.email.value, website: form.elements.website.value, check: token }); token = '';
+      fetch(form.dataset.api + '/join', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: body }).then(function (r) { return r.json().then(function (d) { if (r.ok) form.hidden = true; else turnstile.reset(widget); done(d.message || d.error); }); }).catch(function () { turnstile.reset(widget); done('That didn’t go through. Check your connection and try again.'); });
+    }
+  })();
+</script>
+    {% else %}
     {# Submits into a hidden iframe (target="hidden_iframe") so the visitor never
        leaves the page for Google's own confirmation screen. The button gives
        immediate "Joining…" feedback, then the form fades out and the thanks
@@ -57,3 +90,4 @@
     });
   })();
 </script>
+{% endif %}

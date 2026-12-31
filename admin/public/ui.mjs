@@ -82,16 +82,16 @@ export async function busy(button, label, work) {
 export const fresh = new Map(); // file name -> { blob, url } for pictures not saved yet
 export const fileOf = src => src.split('/').pop();
 export const shown = src => (/^https:/.test(src) ? src : fresh.get(fileOf(src))?.url || `/api/image?name=${encodeURIComponent(fileOf(src))}`);
-export async function addPicture(blob, name) {
+export async function addPicture(blob, name, { email = false } = {}) {
   let bitmap;
   try { bitmap = await createImageBitmap(blob); } catch { throw new Error('That file isn’t a picture this browser can read. Use a JPG or PNG.'); }
   const canvas = h('canvas'), g = canvas.getContext('2d'), encode = (type, q) => new Promise(done => canvas.toBlob(done, type, q));
   let out;
-  for (const [most, q] of [[1600, 0.88], [1600, 0.7], [1200, 0.7]]) { // smaller again only if it's still too big to send
+  for (const [most, q] of email ? [[1200, 0.85], [1200, 0.6]] : [[1600, 0.88], [1600, 0.7], [1200, 0.7]]) { // smaller again only if it's still too big to send
     const scale = Math.min(1, most / Math.max(bitmap.width, bitmap.height));
     canvas.width = Math.round(bitmap.width * scale); canvas.height = Math.round(bitmap.height * scale);
     g.fillStyle = '#fff'; g.fillRect(0, 0, canvas.width, canvas.height); g.imageSmoothingQuality = 'high'; g.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-    out = await encode('image/webp', q);
+    out = email ? null : await encode('image/webp', q); // Outlook can't show WebP
     if (out?.type !== 'image/webp') out = await encode('image/jpeg', q); // Safari can't make WebP
     if (out.size < 1_300_000) break;
   }

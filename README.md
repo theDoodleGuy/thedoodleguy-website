@@ -33,7 +33,7 @@ A private screen for writing, scheduling, editing and taking down posts, from a 
 
 ### Setting it up
 
-1. Cloudflare Workers Builds: connect this repository, no build command, deploy command `npx wrangler deploy -c admin/wrangler.jsonc`, and watch only `admin/*`. The database is made on the first deploy.
+1. Cloudflare Workers Builds: connect this repository, no build command, deploy command `npx wrangler deploy -c admin/wrangler.jsonc`, and watch only `admin/*` and `newsletter/*`. The database is made on the first deploy.
 2. Switch on Cloudflare Access for the Worker, for all traffic. Until then it refuses everyone.
 3. Add these secrets to the Worker. Never write them in this repository.
    - `GITHUB_TOKEN`: a fine-grained GitHub token for this repository only, with Contents: read and write
@@ -74,22 +74,9 @@ and normal markdown for **bold**, *italics*, [links](https://example.com) and li
 
 You can do all of this from your phone via the GitHub website or app.
 
-## Connecting the newsletter form
+## Newsletter
 
-The signup form is a placeholder. To make it live, edit `src/_includes/newsletter.njk` and replace the `<form>` line:
-
-**Buttondown** (simplest):
-```html
-<form class="signup" action="https://buttondown.com/api/emails/embed-subscribe/YOUR_USERNAME" method="post">
-```
-
-**Kit (ConvertKit)**: create a form in Kit, then use its action URL:
-```html
-<form class="signup" action="https://app.kit.com/forms/YOUR_FORM_ID/subscriptions" method="post">
-```
-(Kit also needs the input to have `name="email_address"` instead of `name="email"`.)
-
-**Mailchimp**: create an embedded form in Mailchimp, copy the `action="https://...list-manage.com/subscribe/post?u=...&id=..."` URL into the form, and change the input to `name="EMAIL"`.
+Written, scheduled and sent from the blog manager. See [newsletter/README.md](newsletter/README.md), including how to switch it on.
 
 ## SEO checklist for every post
 
@@ -122,5 +109,6 @@ src/
   css/style.css     ← all styling
   images/           ← pictures in posts
 admin/              ← the blog manager
+newsletter/         ← the newsletter's list and sending
 test/               ← its checks
 ```

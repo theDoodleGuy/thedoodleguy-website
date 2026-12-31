@@ -1,0 +1,32 @@
+---
+layout: base.njk
+permalink: /newsletter/
+eleventyExcludeFromCollections: true
+metaTitle: "Newsletter"
+description: "Confirm your place on theDoodleGuy newsletter, and see what happens to your email address."
+---
+<div class="confirm">
+  <h1 class="display">The newsletter</h1>
+  <div id="confirm" data-api="{{ site.newsletter.api }}">
+    <p id="confirm-said" role="status">Want it in your inbox? <a href="/#newsletter">Join the list</a>.</p>
+    <button id="confirm-go" class="btn btn-ink" type="button" hidden>Yes, sign me up</button>
+  </div>
+
+  <h2 class="display">What happens to your address</h2>
+  <p>I keep your email address, and when you joined, so I can send you the newsletter. That's all it's used for. I don't sell it or pass it on for anyone else's marketing.</p>
+  <p>Cloudflare stores the list and Resend sends the emails for me. Every newsletter has an unsubscribe link. After you leave, I keep a note of your address so you aren't added again by mistake. To have that removed too, reply to any newsletter.</p>
+</div>
+<script>
+  (function () {
+    var token = location.hash.slice(1), said = document.getElementById('confirm-said'), go = document.getElementById('confirm-go');
+    if (!/^[\w-]+\.[\w-]+$/.test(token)) return;
+    history.replaceState(null, '', location.pathname);
+    said.textContent = 'One last press and you’re on the list.'; go.hidden = false;
+    go.addEventListener('click', function () {
+      go.disabled = true;
+      fetch(document.getElementById('confirm').dataset.api + '/confirm', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token: token }) })
+        .then(function (r) { return r.json().then(function (d) { said.textContent = r.ok ? 'You’re on the list. See you in your inbox.' : d.error; go.hidden = r.ok || r.status < 500; go.disabled = false; }); })
+        .catch(function () { said.textContent = 'That didn’t go through. Check your connection and press it again.'; go.disabled = false; });
+    });
+  })();
+</script>

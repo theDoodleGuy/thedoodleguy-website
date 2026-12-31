@@ -6,6 +6,8 @@ import { signedIn } from './access.mjs';
 import { only, problems, slugOf, isSlug, writePost, readTime } from './public/post.mjs';
 import { escapeHtml, picturesIn, toHtml } from './public/markdown.mjs';
 import { badTime, day, stamp } from './public/schedule.mjs';
+import { desk, letterPreview } from '../newsletter/desk.mjs';
+import { first as fromNews } from '../newsletter/store.mjs';
 
 const json = (body, status = 200) => Response.json(body, { status, headers: { 'Cache-Control': 'no-store' } });
 const SAFE = { 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer', 'X-Robots-Tag': 'noindex' };
@@ -16,10 +18,12 @@ const PICTURE = /^[a-z0-9-]{1,80}\.(webp|jpg)$/, SHA = /^[0-9a-f]{40}$/;
 
 export default {
   async fetch(request, env) {
-    if (!await signedIn(request, env)) return new Response('This screen opens only after signing in through Cloudflare.', { status: 403 });
+    const me = await signedIn(request, env);
+    if (!me) return new Response('This screen opens only after signing in through Cloudflare.', { status: 403 });
     const url = new URL(request.url);
     try {
       if (url.pathname === '/preview') return await preview(env, url.searchParams.get('id') || '');
+      if (url.pathname === '/letter') return await showLetter(env, url.searchParams.get('id') || '');
       if (!url.pathname.startsWith('/api/')) {
         const r = await env.ASSETS.fetch(request), out = new Response(r.body, r);
         for (const [k, v] of Object.entries(policy(env))) out.headers.set(k, v);
@@ -27,23 +31,28 @@ export default {
       }
       // Another website can't add this header, so it can't save anything through a signed-in browser.
       if (request.method !== 'GET' && request.headers.get('X-Blog-Editor') !== '1') return json({ error: 'Refused' }, 403);
-      return await route(request, env, url);
+      return await route(request, env, url, me);
     } catch (e) {
       console.error(url.pathname, e.message);
-      return json({ error: e instanceof Problem ? e.message : 'Something went wrong, and it may not have saved. Try again in a minute.' }, e.status || 502);
+      return json({ error: e instanceof Problem || e.tell ? e.message : 'Something went wrong, and it may not have saved. Try again in a minute.' }, e.status || 502);
     }
   },
   // Cloudflare runs this every five minutes. Nobody can reach it from outside.
   async scheduled(event, env) { await publishDue(env, stamp(event.scheduledTime)); }
 };
 
-async function route(request, env, { pathname, searchParams }) {
+async function route(request, env, { pathname, searchParams }, me) {
   const go = `${request.method} ${pathname}`;
   if (go === 'GET /api/posts') return posts(env);
   if (go === 'GET /api/image') return image(env, searchParams.get('name') || '');
   if (go === 'POST /api/picture') return picture(request, env, searchParams.get('name') || '');
   if (go === 'POST /api/save') return json(await save(env, await request.json()));
   if (go === 'POST /api/delete') return json(await remove(env, await request.json()));
+  if (/^\/api\/(letter|people)/.test(pathname)) {
+    const takePicture = async name => (await (await db(env)).prepare('SELECT data FROM pictures WHERE name = ?').bind(name).first())?.data;
+    const out = await desk(env, { method: request.method, pathname, searchParams, me, takePicture, body: request.method === 'GET' ? null : await request.json() });
+    if (out) return json(out);
+  }
   return json({ error: 'Not found' }, 404);
 }
 
@@ -76,7 +85,7 @@ async function picture(request, env, name) {
 async function image(env, name) {
   if (!/^[\w-]+\.(webp|jpe?g|png|gif)$/i.test(name)) return json({ error: 'Not found' }, 404);
   const type = { webp: 'image/webp', png: 'image/png', gif: 'image/gif' }[name.split('.').pop().toLowerCase()] || 'image/jpeg', headers = { 'Content-Type': type, 'Cache-Control': 'private, max-age=86400', ...SAFE };
-  const row = await (await db(env)).prepare('SELECT data FROM pictures WHERE name = ?').bind(name).first();
+  const row = await (await db(env)).prepare('SELECT data FROM pictures WHERE name = ?').bind(name).first() || await fromNews(env, 'SELECT data FROM pictures WHERE name = ?', name);
   if (row) return new Response(Buffer.from(row.data, 'base64'), { headers });
   const r = await github(env, 'GET', `repos/${env.GITHUB_REPO}/contents/src/images/${name}?ref=${encodeURIComponent(branch(env))}`, undefined, { Accept: 'application/vnd.github.raw+json' });
   return r.ok ? new Response(r.body, { headers }) : json({ error: 'Not found' }, 404);
@@ -201,4 +210,8 @@ async function preview(env, id) {
 <body><main><article class="article"><p class="hand back">Preview. Only you can see this.</p><div class="post-meta mono">${p.pillar ? `<span class="tag tag-${escapeHtml(tag)}">${escapeHtml(p.pillar)}</span>` : ''}<span>${day(p.publish_at || p.date || Date.now())} · ${escapeHtml(p.readTime || readTime(p.body))} read</span></div>
 <h1 class="display">${escapeHtml(p.title)}</h1><div class="article-body">${body}</div><div class="article-end"><p class="hand signoff">~ theDoodleGuy ✏️</p></div></article></main></body></html>`,
   { headers: { ...SAFE, 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'Content-Security-Policy': `default-src 'none'; style-src ${env.SITE_URL} https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' https:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'` } });
+}
+async function showLetter(env, id) {
+  const html = await letterPreview(env, id);
+  return new Response(html || 'That newsletter isn’t here any more.', { status: html ? 200 : 404, headers: { ...SAFE, 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'Content-Security-Policy': `default-src 'none'; style-src 'unsafe-inline'; img-src 'self' https:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'` } });
 }

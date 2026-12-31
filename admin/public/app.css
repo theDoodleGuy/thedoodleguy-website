@@ -64,3 +64,15 @@ textarea { font: inherit; width: 100%; padding: 10px 12px; border: 1px solid #7d
 .button[aria-disabled] { opacity: .6; cursor: default; }
 .progress { background: #fff6d6; border: 1px solid #d9b84a; border-radius: 12px; padding: 12px 16px; margin: 0 0 16px; }
 .progress.done { background: var(--good-back); border-color: var(--good); color: var(--good); }
+.tabs { display: flex; gap: 4px; padding: 0 12px; background: var(--card); border-bottom: 1px solid var(--line); }
+.tabs a { padding: 13px 10px 10px; border-bottom: 3px solid transparent; color: var(--quiet); font-weight: 700; text-decoration: none; }
+.tabs a[aria-current] { color: var(--ink); border-color: var(--go); }
+.tag.sent { background: var(--good-back); color: var(--good); }
+.tag.sending { background: #fff6d6; color: #6b4e00; }
+.big { font-size: 34px; font-weight: 700; line-height: 1.1; display: block; }
+.person { display: flex; gap: 10px; align-items: center; justify-content: space-between; padding: 10px 0; border-top: 1px solid var(--line); }
+.person span { min-width: 0; overflow-wrap: anywhere; }
+.person small { display: block; color: var(--quiet); }
+.check { display: flex; gap: 10px; align-items: flex-start; font-weight: 400; margin: 12px 0; }
+.check input { width: 22px; height: 22px; min-height: 0; flex: none; margin: 1px 0 0; }
+.save { flex-wrap: wrap; }

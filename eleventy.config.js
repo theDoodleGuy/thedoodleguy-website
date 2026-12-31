@@ -5,6 +5,9 @@ export default function (eleventyConfig) {
   // Changes on every build so browsers fetch the new stylesheet (cache-busting)
   eleventyConfig.addGlobalData("buildTime", Date.now());
 
+  // The robot check's public key switches the newsletter form over to our own list. Tests can set it another way.
+  eleventyConfig.addGlobalData("newsletterCheck", process.env.NEWSLETTER_CHECK || "");
+
   // Copy static assets straight through to the built site
   eleventyConfig.addPassthroughCopy({ "src/css": "css" });
   eleventyConfig.addPassthroughCopy({ "src/CNAME": "CNAME" });

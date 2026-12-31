@@ -12,8 +12,10 @@
   "triggers": { "crons": ["*/5 * * * *"] },
   "observability": { "enabled": true },
   // Drafts and scheduled posts live here, not in this repository, because this repository is public.
-  "d1_databases": [{ "binding": "DB", "database_name": "thedoodleguy-drafts" }],
+  "d1_databases": [{ "binding": "DB", "database_name": "thedoodleguy-drafts" }, { "binding": "NEWS", "database_name": "thedoodleguy-newsletter" }],
   // Secrets, kept out of this public file: GITHUB_TOKEN (this repository only: Contents read and write),
-  // ACCESS_TEAM and ACCESS_AUD (which Cloudflare Access sign-in to trust).
-  "vars": { "GITHUB_REPO": "theDoodleGuy/thedoodleguy-website", "GITHUB_BRANCH": "main", "SITE_URL": "https://thedoodleguy.com" }
+  // ACCESS_TEAM and ACCESS_AUD (which Cloudflare Access sign-in to trust),
+  // RESEND_API_KEY (sending only, for test newsletters) and POSTAL_ADDRESS.
+  "vars": { "GITHUB_REPO": "theDoodleGuy/thedoodleguy-website", "GITHUB_BRANCH": "main", "SITE_URL": "https://thedoodleguy.com",
+    "MEDIA_URL": "https://thedoodleguy-newsletter.randomdoodle-pm.workers.dev", "FROM": "theDoodleGuy <hello@thedoodleguy.com>", "REPLY_TO": "hello@thedoodleguy.com" }
 }

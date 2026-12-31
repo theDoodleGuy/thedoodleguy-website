@@ -8,10 +8,11 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pass, accessKeys, ACCESS } from './sign-in.mjs';
 import worker from '../../admin/worker.mjs';
+import { pretendResend } from './resend.mjs';
 
 const root = new URL('../..', import.meta.url).pathname;
 // Behaves like Cloudflare's D1.
-function database() {
+export function database() {
   const db = new DatabaseSync(':memory:');
   const prepare = (sql, values = []) => ({ bind: (...v) => prepare(sql, v), first: async () => db.prepare(sql).get(...values) ?? null, all: async () => ({ results: db.prepare(sql).all(...values) }), run: async () => ({ meta: { changes: Number(db.prepare(sql).run(...values).changes) } }) });
   return { prepare, batch: async list => { for (const s of list) await s.run(); }, rows: sql => db.prepare(sql).all() };
@@ -23,7 +24,7 @@ export async function start({ signedIn = true } = {}) {
   execFileSync('git', ['clone', '-q', '--shared', root, repo]); line('checkout', '-qB', 'main');
   const oid = e => { try { return line('rev-parse', '--verify', '-q', e); } catch { return null; } };
   const text = e => { try { return git(['show', e]).toString(); } catch { return null; } };
-  const state = { up: null, race: null, down: false }, DB = database();
+  const state = { up: null, race: null, down: false }, DB = database(), NEWS = database(), post = pretendResend();
   const versions = () => Object.fromEntries(line('ls-tree', 'main:src/posts').split('\n').map(l => l.split(/\s+/)).filter(l => l[3].endsWith('.md')).map(l => [l[3].slice(0, -3), l[2]]));
   state.up = versions();
 
@@ -52,6 +53,7 @@ export async function start({ signedIn = true } = {}) {
   globalThis.fetch = async (url, init = {}) => {
     const u = new URL(url);
     if (u.host === 'team.example') return Response.json(accessKeys);
+    if (u.host === 'api.resend.com') return post.answer(u, init);
     if (u.host !== 'api.github.com') return new Response('', { status: 599 });
     const [status, out] = github(init.method || 'GET', u.pathname.slice(1), init.body);
     return Buffer.isBuffer(out) ? new Response(out) : Response.json(out, { status });
@@ -60,7 +62,7 @@ export async function start({ signedIn = true } = {}) {
   const front = createServer((req, res) => { const css = req.url.startsWith('/css/'), saved = req.url.startsWith('/saved.json'); res.writeHead(css || saved ? 200 : 404, { 'Access-Control-Allow-Origin': '*', 'Content-Type': css ? 'text/css' : 'application/json' }); res.end(css ? readFileSync(join(root, 'src/css/style.css')) : saved ? JSON.stringify(state.up) : ''); });
   await new Promise(ok => front.listen(0, ok));
   const TYPES = { html: 'text/html; charset=utf-8', css: 'text/css', mjs: 'text/javascript' };
-  const env = { ...ACCESS, DB, GITHUB_TOKEN: 'g', GITHUB_REPO: 'o/r', GITHUB_BRANCH: 'main', SITE_URL: `http://localhost:${front.address().port}`, ASSETS: { fetch: r => { let f = new URL(r.url).pathname; if (f === '/') f = '/index.html'; const file = join(root, 'admin/public', f); return existsSync(file) ? new Response(readFileSync(file), { headers: { 'Content-Type': TYPES[f.split('.').pop()] } }) : new Response('', { status: 404 }); } } };
+  const env = { ...ACCESS, DB, NEWS, RESEND_API_KEY: 'r', FROM: 'Me <me@brand.example>', MEDIA_URL: 'https://media.example', GITHUB_TOKEN: 'g', GITHUB_REPO: 'o/r', GITHUB_BRANCH: 'main', SITE_URL: `http://localhost:${front.address().port}`, ASSETS: { fetch: r => { let f = new URL(r.url).pathname; if (f === '/') f = '/index.html'; const file = join(root, 'admin/public', f); return existsSync(file) ? new Response(readFileSync(file), { headers: { 'Content-Type': TYPES[f.split('.').pop()] } }) : new Response('', { status: 404 }); } } };
   const server = createServer(async (req, res) => {
     const chunks = []; for await (const c of req) chunks.push(c);
     const r = await worker.fetch(new Request(`http://${req.headers.host}${req.url}`, { method: req.method, headers: { ...req.headers, ...(signedIn && { 'Cf-Access-Jwt-Assertion': pass() }) }, body: chunks.length ? Buffer.concat(chunks) : undefined, duplex: 'half' }), env);
@@ -68,5 +70,5 @@ export async function start({ signedIn = true } = {}) {
   });
   await new Promise(ok => server.listen(0, ok));
   const call = async (path, body, headers = { 'X-Blog-Editor': '1' }) => { const r = await worker.fetch(new Request(`http://x${path}`, { ...(body !== undefined && { method: 'POST', body: JSON.stringify(body) }), headers: { 'Cf-Access-Jwt-Assertion': pass(), ...headers } }), env); return { status: r.status, ...(await r.json()) }; };
-  return { repo, state, env, DB, git: line, call, file: s => text(`main:src/posts/${s}.md`), log: () => line('log', '-1', '--format=%B', 'main'), built: () => { state.up = versions(); }, tick: at => worker.scheduled({ scheduledTime: Date.parse(at) }, env), url: `http://localhost:${server.address().port}`, stop: () => { for (const x of [front, server]) { x.close(); x.closeAllConnections(); } globalThis.fetch = realFetch; } };
+  return { repo, state, env, DB, NEWS, post, git: line, call, file: s => text(`main:src/posts/${s}.md`), log: () => line('log', '-1', '--format=%B', 'main'), built: () => { state.up = versions(); }, tick: at => worker.scheduled({ scheduledTime: Date.parse(at) }, env), url: `http://localhost:${server.address().port}`, stop: () => { for (const x of [front, server]) { x.close(); x.closeAllConnections(); } globalThis.fetch = realFetch; } };
 }

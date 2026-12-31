@@ -1,0 +1,34 @@
+# Newsletter
+
+Sign-ups, the subscriber list, writing and scheduled sending, all in the blog manager. Resend delivers the emails.
+
+## How it fits together
+
+- **`brand.mjs` and `wrangler.jsonc`** hold everything about this brand: name, colours, wording and addresses. To use this on another site, copy this folder and the newsletter files in `admin/public/` (`newsletter`, `letter`, `editor`, `markdown`, `words`, `schedule`), then change those two files.
+- **`worker.mjs`** is the public side: joining, confirming, news from Resend and pictures for emails. It also does the sending. It can't see blog drafts and never shows who is on the list.
+- **`desk.mjs`** is the private side, used by the blog manager after its sign-in check.
+- **`post-office.mjs`** talks to Resend. **`letter.mjs`** makes the emails. **`store.mjs`** is the database, which is separate from the blog's.
+
+## How it behaves
+
+- Nobody joins until they press a button in a confirmation email.
+- It checks for something to send every five minutes. "Send now" waits for that check too, so there's a moment to stop it.
+- A newsletter never goes out twice, even if Resend's answer gets lost. A clear refusal turns it back into a draft and says why.
+- Unsubscribes, dead addresses and junk complaints take people off the list automatically. Only they can put themselves back.
+- Each brand has its own segment and topic at Resend, so leaving one brand's list doesn't touch another's.
+- Confirmation emails count towards Resend's daily limit, which is shared by every brand on the account. `DAILY_CONFIRMATIONS` caps them.
+- People who leave stay in the database as "left", so they aren't added again by mistake. If someone asks for that to go too, delete their row from `people` and their contact at Resend.
+
+## Switching it on
+
+1. At Resend, add the domain and its DNS records, then make a segment and a topic (default: opt-in, visibility: private) for this brand. Put their numbers in `wrangler.jsonc`.
+2. Make a Turnstile widget for the site.
+3. Deploy with `npx wrangler deploy -c newsletter/wrangler.jsonc`, then add the secrets listed in that file. `LINK_SECRET` is any long random text.
+4. At Resend, add a webhook to `/resend` on this Worker for `contact.updated`, `contact.topics.updated`, `email.bounced` and `email.complained`. Its signing secret is `WEBHOOK_SECRET`.
+5. Add `RESEND_API_KEY` (sending only) and `POSTAL_ADDRESS` to the blog manager's Worker. Its Workers Build must also watch `newsletter/*`.
+6. Put the Turnstile site key in `src/_data/site.json` as `newsletter.check`. The site's form uses the old Google Form until then.
+7. Before inviting anyone, join with your own address, send a real newsletter to a list of one, and check that it arrives, that the email app shows its own unsubscribe option, and that unsubscribing takes you off the list.
+
+## Checking it
+
+`npm test` covers the rules. `node test/editor/newsletter-phone.mjs` runs the screens in a phone-sized browser. Both use a pretend Resend written from its documentation, so step 7 matters.

@@ -1,0 +1,25 @@
+{
+  "$schema": "https://unpkg.com/wrangler/config-schema.json",
+  // The public side of the newsletter. See README.md in this folder.
+  "name": "thedoodleguy-newsletter",
+  "main": "worker.mjs",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": true,
+  "preview_urls": false,
+  "triggers": { "crons": ["*/5 * * * *"] },
+  "observability": { "enabled": true },
+  "d1_databases": [{ "binding": "NEWS", "database_name": "thedoodleguy-newsletter" }],
+  "ratelimits": [{ "name": "FORM_LIMIT", "namespace_id": "2001", "simple": { "limit": 6, "period": 60 } }],
+  // Secrets, kept out of this public file: RESEND_API_KEY (full access), WEBHOOK_SECRET, LINK_SECRET, TURNSTILE_SECRET, POSTAL_ADDRESS
+  "vars": {
+    "SITE_URL": "https://thedoodleguy.com",
+    "MEDIA_URL": "https://thedoodleguy-newsletter.randomdoodle-pm.workers.dev",
+    "FROM": "theDoodleGuy <hello@thedoodleguy.com>",
+    "REPLY_TO": "hello@thedoodleguy.com",
+    // Resend's numbers for this brand's segment and topic. They aren't secret. Nothing is sent until both are filled in.
+    "SEGMENT_ID": "",
+    "TOPIC_ID": "",
+    "DAILY_CONFIRMATIONS": "50"
+  }
+}
