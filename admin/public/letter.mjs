@@ -1,5 +1,7 @@
 // What a newsletter is, and its rules. Shared by the screen and its Worker.
 import { oddMarkdown, picturesIn, wordsOf } from './markdown.mjs';
+// After Send now, how long there is to cancel. Nothing goes out before it's up.
+export const HOLD = 2 * 60e3;
 export const onlyLetter = l => Object.fromEntries(['subject', 'preview', 'body'].map(k => [k, typeof l?.[k] === 'string' ? (k === 'body' ? l[k] : l[k].replace(/\s+/g, ' ').trim()) : '']));
 export function letterProblems(l, ready) {
   const out = [], say = (bad, t) => { if (bad) out.push(t); };

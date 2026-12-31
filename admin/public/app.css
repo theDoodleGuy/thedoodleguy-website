@@ -144,6 +144,11 @@ input[type=file]::file-selector-button { font: inherit; font-weight: 700; min-he
 .seen b { font-size: 1.05rem; margin: 2px 0; }
 .seen .cut { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 
+/* The countdown after Send now */
+.leaving { max-width: 640px; background: var(--highlight); color: var(--highlight-ink); }
+.leaving .big { font-size: clamp(4rem, 16vw, 6.5rem); line-height: 1; margin: 6px 0 12px; }
+.leaving p { margin: 0 0 18px; }
+
 /* ---------- subscribers ---------- */
 .stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 0 0 24px; background: var(--highlight); color: var(--highlight-ink); border: var(--edge) solid var(--ink); border-radius: var(--round); box-shadow: var(--lift); }
 .stats > div { padding: 16px; line-height: 1.3; }

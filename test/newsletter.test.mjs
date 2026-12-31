@@ -4,6 +4,7 @@ import { createHmac } from 'node:crypto';
 import { start } from './editor/server.mjs';
 import news from '../newsletter/worker.mjs';
 import { newsletter } from '../newsletter/letter.mjs';
+import { HOLD } from '../admin/public/letter.mjs';
 
 const s = await start(); const oldFetch = globalThis.fetch; let human = true;
 globalThis.fetch = (u, i) => (String(u).includes('turnstile') ? Response.json({ success: human }) : oldFetch(u, i));
@@ -11,6 +12,8 @@ test.after(() => { globalThis.fetch = oldFetch; s.stop(); });
 const hook = Buffer.from('a secret for hooks'), env = { ...s.env, SEGMENT_ID: 'seg', TOPIC_ID: 'top', LINK_SECRET: 'links', TURNSTILE_SECRET: 't', WEBHOOK_SECRET: `whsec_${hook.toString('base64')}` };
 const out = async (path, body, headers = {}) => { const r = await news.fetch(new Request(`http://n${path}`, { method: 'POST', body: typeof body === 'string' ? body : JSON.stringify(body), headers }), env); return { status: r.status, ...(await r.json().catch(() => ({}))) }; };
 const tick = (t = Date.now()) => news.scheduled({ scheduledTime: t }, env);
+const soon = () => Date.now() + HOLD + 1000; // once the time to cancel is up
+const due = id => s.NEWS.rows(`UPDATE letters SET send_at = '2020-01-01T00:00:00Z' WHERE id = '${id}'`);
 const people = () => Object.fromEntries(s.NEWS.rows('SELECT email, state FROM people').map(r => [r.email, r.state]));
 const letter = (subject, more = {}) => ({ subject, preview: '', body: 'Hello **you**.', ...more });
 const get = async id => (await s.call('/api/letters')).letters.find(l => l.id === id);
@@ -45,7 +48,7 @@ test('sends once, at its time, to the people on the list', async () => {
   const b = [...s.post.broadcasts.values()].at(-1); assert.match(b.html, /\{\{\{RESEND_UNSUBSCRIBE_URL\}\}\}/); assert.match(b.text, /\{\{\{RESEND_UNSUBSCRIBE_URL\}\}\}/);
 });
 test('a lost answer never sends it twice, and a fault never loses it', async () => {
-  const before = s.post.deliveries.length, { id } = await save('now', letter('Bumpy')); let t = Date.now() + 1000;
+  const before = s.post.deliveries.length, { id } = await save('now', letter('Bumpy')); let t = soon();
   await quiet(async () => {
     s.post.fail = go => (go === 'POST broadcasts' ? { status: 500 } : null); await tick(t); assert.equal((await get(id)).state, 'sending'); assert.match((await get(id)).problem, /Resend/);
     s.post.fail = go => (/\/send$/.test(go) ? { status: 500, after: true } : null); await tick(t += 3e5); assert.equal(s.post.deliveries.length, before + 1); assert.equal((await get(id)).state, 'sending');
@@ -54,11 +57,11 @@ test('a lost answer never sends it twice, and a fault never loses it', async () 
   assert.equal(s.post.deliveries.length, before + 1); assert.equal((await get(id)).state, 'sent');
 });
 test('two runs at once send it once', async () => {
-  const before = s.post.deliveries.length; await save('now', letter('Together')); const t = Date.now() + 1000;
+  const before = s.post.deliveries.length; await save('now', letter('Together')); const t = soon();
   await Promise.all([tick(t), tick(t), tick(t)]); assert.equal(s.post.deliveries.length, before + 1);
 });
 test('a clear refusal turns it back into a draft', async () => {
-  const { id } = await save('now', letter('Too many')); await quiet(async () => { s.post.fail = go => (/\/send$/.test(go) ? { status: 403 } : null); await tick(Date.now() + 1000); s.post.fail = null; });
+  const { id } = await save('now', letter('Too many')); await quiet(async () => { s.post.fail = go => (/\/send$/.test(go) ? { status: 403 } : null); await tick(soon()); s.post.fail = null; });
   const l = await get(id); assert.equal(l.state, 'draft'); assert.match(l.problem, /plan/); assert.equal((await s.call('/api/letter/delete', { id, rev: l.rev })).status, 200);
 });
 test('people who leave stop getting it, wherever they leave from', async () => {
@@ -71,7 +74,7 @@ test('people who leave stop getting it, wherever they leave from', async () => {
   await event('email.bounced', { to: ['di@example.com'], from: 'x@elsewhere.example', bounce: { type: 'Permanent' } });
   assert.equal((await s.call('/api/people/remove', { email: 'el@example.com' })).status, 200);
   assert.deepEqual(Object.entries(people()).filter(([, v]) => v === 'active').map(([k]) => k), ['ann@example.com']);
-  await save('now', letter('After leaving')); await tick(Date.now() + 1000);
+  await save('now', letter('After leaving')); await tick(soon());
   assert.deepEqual(s.post.deliveries.filter(d => d[1] === 'After leaving'), [['ann@example.com', 'After leaving']]);
   const again = await s.call('/api/people/add', { text: 'el@example.com', agreed: true }); assert.equal(again.left, 1); assert.equal(people()['el@example.com'], 'left', 'only they can come back');
 });
@@ -84,7 +87,7 @@ test('someone who left can join again, but an old link can’t bring them back',
 });
 test('won’t send while someone who left is still on Resend’s list', async () => {
   await s.call('/api/people/remove', { email: 'ann@example.com' }); await s.call('/api/people/add', { text: 'fay@example.com', agreed: true });
-  const { id } = await save('now', letter('Careful')), t = Date.now() + 1000;
+  const { id } = await save('now', letter('Careful')), t = soon();
   await quiet(async () => { s.post.fail = go => (go.includes('ann@') ? { status: 500 } : null); await tick(t); }); assert.equal(s.post.deliveries.filter(d => d[1] === 'Careful').length, 0);
   s.post.fail = null; await tick(t + 3e5); assert.deepEqual(s.post.deliveries.filter(d => d[1] === 'Careful'), [['fay@example.com', 'Careful']]); assert.equal((await get(id)).state, 'sent');
 });
@@ -105,6 +108,18 @@ test('the private side needs a sign-in, and the public side shows nothing', asyn
 test('the blog manager’s timer sends newsletters, and nobody outside can set it off', async () => {
   const editor = (await import('../admin/worker.mjs')).default, bound = { ...s.env, NEWSLETTER: { fetch: (u, i) => news.fetch(new Request(u, i), env) } };
   const { id } = await save('now', letter('By timer')); assert.equal((await news.fetch(new Request('http://n/'), env)).status, 404); assert.equal((await get(id)).state, 'scheduled');
-  await new Promise(ok => setTimeout(ok, 1100)); await editor.scheduled({ scheduledTime: Date.now() }, bound); assert.notEqual((await get(id)).state, 'scheduled');
+  await editor.scheduled({ scheduledTime: Date.now() }, bound); assert.equal((await get(id)).state, 'scheduled', 'still time to cancel');
+  due(id); await editor.scheduled({ scheduledTime: Date.now() }, bound); assert.notEqual((await get(id)).state, 'scheduled');
   await quiet(() => editor.scheduled({ scheduledTime: Date.now() }, { ...s.env, NEWSLETTER: { fetch: async () => { throw new Error('down'); } } }));
+});
+test('Send now can be cancelled until the countdown ends, and only goes once', async () => {
+  const before = s.post.broadcasts.size, was = s.env.NEWSLETTER; s.env.NEWSLETTER = { fetch: (u, i) => news.fetch(new Request(u, i), env) };
+  const go = id => s.call('/api/letter/go', { id }), cancel = id => s.call('/api/letter/cancel', { id });
+  const { id } = await save('now', letter('Second thoughts')); assert.equal((await go(id)).letter.state, 'scheduled', 'asking early does nothing');
+  assert.equal((await cancel(id)).status, 200); const l = await get(id); assert.equal(l.state, 'draft'); assert.equal(l.send_at, null);
+  await tick(soon()); await go(id); assert.equal(s.post.broadcasts.size, before);
+  await save('now', letter('Second thoughts'), { id, rev: l.rev }); assert.equal((await save('now', letter('Second thoughts'), { id, rev: l.rev })).status, 409, 'can’t be sent twice');
+  due(id); for (let i = 0; i < 12 && (await go(id)).letter.state !== 'sent'; i++); await Promise.all([go(id), go(id), tick(soon())]);
+  assert.equal((await get(id)).state, 'sent'); assert.equal(s.post.broadcasts.size, before + 1); assert.equal((await cancel(id)).status, 409);
+  s.env.NEWSLETTER = was;
 });
