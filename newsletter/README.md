@@ -12,7 +12,7 @@ Sign-ups, the subscriber list, writing and scheduled sending, all in the blog ma
 ## How it behaves
 
 - Nobody joins until they press a button in a confirmation email.
-- It checks for something to send every five minutes. "Send now" waits for that check too, so there's a moment to stop it.
+- It checks for something to send every five minutes, prompted by the blog manager's timer (Cloudflare's free plan allows only five timers per account). "Send now" waits for that check too, so there's a moment to stop it.
 - A newsletter never goes out twice, even if Resend's answer gets lost. A clear refusal turns it back into a draft and says why.
 - Unsubscribes, dead addresses and junk complaints take people off the list automatically. Only they can put themselves back.
 - Each brand has its own segment and topic at Resend, so leaving one brand's list doesn't touch another's.
@@ -23,9 +23,9 @@ Sign-ups, the subscriber list, writing and scheduled sending, all in the blog ma
 
 1. At Resend, add the domain and its DNS records, then make a segment and a topic (default: opt-in, visibility: private) for this brand. Put their numbers in `wrangler.jsonc`.
 2. Make a Turnstile widget for the site.
-3. Deploy with `npx wrangler deploy -c newsletter/wrangler.jsonc` (the blog manager's Workers Build does this too, on every change), then add the secrets listed in that file. `LINK_SECRET` is any long random text.
+3. Deploy with `npx wrangler deploy -c newsletter/wrangler.jsonc` (it also has its own Workers Build, which does this on every change), then add the secrets listed in that file. `LINK_SECRET` is any long random text.
 4. At Resend, add a webhook to `/resend` on this Worker for `contact.updated`, `contact.topics.updated`, `email.bounced` and `email.complained`. Its signing secret is `WEBHOOK_SECRET`.
-5. Add `RESEND_API_KEY` (sending only) and `POSTAL_ADDRESS` to the blog manager's Worker. Its Workers Build must also watch `newsletter/*`.
+5. Add `RESEND_API_KEY` (sending only) and `POSTAL_ADDRESS` to the blog manager's Worker. Its Workers Build must also watch `newsletter/*`, and it needs the `NEWSLETTER` service binding.
 6. Put the Turnstile site key in `src/_data/site.json` as `newsletter.check`. The site's form uses the old Google Form until then.
 7. Before inviting anyone, join with your own address, send a real newsletter to a list of one, and check that it arrives, that the email app shows its own unsubscribe option, and that unsubscribing takes you off the list.
 

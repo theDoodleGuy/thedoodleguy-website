@@ -7,7 +7,7 @@
   "compatibility_flags": ["nodejs_compat"],
   "workers_dev": true,
   "preview_urls": false,
-  "triggers": { "crons": ["*/5 * * * *"] },
+  // No timer of its own: Cloudflare's free plan allows five per account, so the blog manager's timer prompts this one too.
   "observability": { "enabled": true },
   "d1_databases": [{ "binding": "NEWS", "database_name": "thedoodleguy-newsletter", "database_id": "981f2578-bd2b-463f-a8cb-6ff9d027f429" }],
   "ratelimits": [{ "name": "FORM_LIMIT", "namespace_id": "2001", "simple": { "limit": 6, "period": 60 } }],

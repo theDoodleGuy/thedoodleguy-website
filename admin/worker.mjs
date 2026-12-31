@@ -38,7 +38,12 @@ export default {
     }
   },
   // Cloudflare runs this every five minutes. Nobody can reach it from outside.
-  async scheduled(event, env) { await publishDue(env, stamp(event.scheduledTime)); }
+  // Posts and newsletters don't depend on each other: trouble with one never stops the other.
+  async scheduled(event, env) {
+    const jobs = await Promise.allSettled([publishDue(env, stamp(event.scheduledTime)), env.NEWSLETTER?.fetch('https://timer.internal/').then(r => { if (!r.ok) throw new Error(`Newsletter timer ${r.status}`); })]);
+    for (const j of jobs) if (j.status === 'rejected') console.error('Timer', j.reason?.message);
+    if (jobs[0].status === 'rejected') throw jobs[0].reason;
+  }
 };
 
 async function route(request, env, { pathname, searchParams }, me) {

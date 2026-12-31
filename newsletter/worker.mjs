@@ -1,5 +1,5 @@
 // The public side of the newsletter: joining, confirming, news from Resend, and pictures for emails. It also does the
-// sending, every five minutes. It can't see blog drafts, and it never shows anyone who is on the list.
+// sending, whenever the blog manager's five-minute timer prompts it. It can't see blog drafts, and it never shows anyone who is on the list.
 import { Buffer } from 'node:buffer';
 import { confirmation } from './letter.mjs';
 import { post, sendDue, sync } from './post-office.mjs';
@@ -12,7 +12,9 @@ const WEEK = 7 * 86400e3, THANKS = 'Nearly there. Check your inbox for an email 
 
 export default {
   async fetch(request, env) {
-    const { pathname } = new URL(request.url), go = `${request.method} ${pathname}`;
+    const { pathname, host } = new URL(request.url), go = `${request.method} ${pathname}`;
+    // The blog manager's timer calls this every five minutes. Only our own Workers can use that name, so nobody outside can.
+    if (host === 'timer.internal') { await this.scheduled({ scheduledTime: Date.now() }, env); return new Response('Done'); }
     const headers = { 'Access-Control-Allow-Origin': env.SITE_URL, Vary: 'Origin', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'X-Robots-Tag': 'noindex' };
     const say = (status, body) => Response.json(body, { status, headers });
     try {

@@ -102,3 +102,9 @@ test('the private side needs a sign-in, and the public side shows nothing', asyn
   assert.equal((await s.call('/api/people/remove', { email: 'fay@example.com' }, {})).status, 403);
   for (const p of ['/api/people', '/', '/people']) assert.equal((await news.fetch(new Request(`http://n${p}`), env)).status, 404);
 });
+test('the blog manager’s timer sends newsletters, and nobody outside can set it off', async () => {
+  const editor = (await import('../admin/worker.mjs')).default, bound = { ...s.env, NEWSLETTER: { fetch: (u, i) => news.fetch(new Request(u, i), env) } };
+  const { id } = await save('now', letter('By timer')); assert.equal((await news.fetch(new Request('http://n/'), env)).status, 404); assert.equal((await get(id)).state, 'scheduled');
+  await new Promise(ok => setTimeout(ok, 1100)); await editor.scheduled({ scheduledTime: Date.now() }, bound); assert.notEqual((await get(id)).state, 'scheduled');
+  await quiet(() => editor.scheduled({ scheduledTime: Date.now() }, { ...s.env, NEWSLETTER: { fetch: async () => { throw new Error('down'); } } }));
+});

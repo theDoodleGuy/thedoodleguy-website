@@ -10,6 +10,8 @@
   "assets": { "directory": "./public", "binding": "ASSETS", "run_worker_first": true },
   // Publishes any post whose time has come.
   "triggers": { "crons": ["*/5 * * * *"] },
+  // The timer also prompts the newsletter to send anything that's due.
+  "services": [{ "binding": "NEWSLETTER", "service": "thedoodleguy-newsletter" }],
   "observability": { "enabled": true },
   // Drafts and scheduled posts live here, not in this repository, because this repository is public.
   "d1_databases": [{ "binding": "DB", "database_name": "thedoodleguy-drafts" }, { "binding": "NEWS", "database_name": "thedoodleguy-newsletter", "database_id": "981f2578-bd2b-463f-a8cb-6ff9d027f429" }],
