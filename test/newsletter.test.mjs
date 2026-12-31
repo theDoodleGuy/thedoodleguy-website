@@ -4,7 +4,12 @@ import { createHmac } from 'node:crypto';
 import { start } from './editor/server.mjs';
 import news from '../newsletter/worker.mjs';
 import { newsletter } from '../newsletter/letter.mjs';
-import { HOLD } from '../admin/public/letter.mjs';
+import { HOLD, letterProblems, onlyLetter } from '../admin/public/letter.mjs';
+import { BLOCKS, SWATCHES, cleanDesign, newBlock } from '../admin/public/design.mjs';
+import { colour, contrast, paint } from '../admin/public/email.mjs';
+import { READY } from '../admin/public/templates.mjs';
+import { all } from '../newsletter/store.mjs';
+import { database } from './editor/server.mjs';
 
 const s = await start(); const oldFetch = globalThis.fetch; let human = true;
 globalThis.fetch = (u, i) => (String(u).includes('turnstile') ? Response.json({ success: human }) : oldFetch(u, i));
@@ -122,4 +127,46 @@ test('Send now can be cancelled until the countdown ends, and only goes once', a
   due(id); for (let i = 0; i < 12 && (await go(id)).letter.state !== 'sent'; i++); await Promise.all([go(id), go(id), tick(soon())]);
   assert.equal((await get(id)).state, 'sent'); assert.equal(s.post.broadcasts.size, before + 1); assert.equal((await cancel(id)).status, 409);
   s.env.NEWSLETTER = was;
+});
+
+const place = { site: 'https://s.example', media: 'https://m.example' };
+test('the ready-made templates suit any brand, and their prompts are never sent', () => {
+  for (const t of READY) {
+    assert.deepEqual(cleanDesign(t.design), t.design, t.id); assert.ok(Object.values(t.design.look).every(v => v[0] !== '#'), 'colours by name');
+    const { html, text } = newsletter({ subject: 'S', preview: '', design: t.design }, place), hints = t.design.blocks.flatMap(b => Object.values(b.hints)); assert.ok(hints.length);
+    for (const h of hints) { assert.equal(html.includes(h), false, h); assert.equal(text.includes(h), false, h); }
+  }
+});
+test('every block reaches both kinds of email, safely', () => {
+  const nasty = '"><script>x</script> {{{contact.email}}}';
+  for (const type of Object.keys(BLOCKS)) {
+    const b = newBlock(type); for (const [k, [kind]] of Object.entries(BLOCKS[type].fields)) if (kind === 'line' || kind === 'long') b[k] = `${k} ${nasty}`; else if (kind === 'rich') b[k] = 'rich words'; else if (kind === 'link') b[k] = '/blog/x/'; else if (kind === 'picture') b[k] = '/images/a.jpg';
+    const m = newsletter({ subject: 'S', preview: '', design: { blocks: [b, { type: 'words', md: 'end' }] } }, place); assert.equal(/<script/.test(m.html), false, type); assert.equal(m.html.match(/\{\{\{/g).length, 1, type); assert.equal(m.text.match(/\{\{\{/g).length, 1, type);
+    for (const [k, [kind]] of Object.entries(BLOCKS[type].fields)) if ((kind === 'line' && !/^alt/.test(k)) || kind === 'long') { assert.match(m.html, new RegExp(`${k} &quot;`), type); assert.match(m.text, new RegExp(`${k} "`), `${type} ${k}`); }
+    if (b.to) { assert.match(m.html, /href="https:\/\/s\.example\/blog\/x\//, type); assert.match(m.text, /https:\/\/s\.example\/blog\/x\//, type); } if (b.src) assert.match(m.html, /https:\/\/m\.example\/images\/a\.jpg/, type);
+  }
+});
+test('two stories with one empty is just one story', () => { const m = newsletter({ subject: 'S', preview: '', design: { blocks: [{ type: 'pair', title2: 'Only me' }] } }, place); assert.match(m.html, /Only me/); assert.equal(/class="half"/.test(m.html), false); });
+test('a design can’t hold anything it shouldn’t', () => {
+  const d = cleanDesign({ look: { back: 'red;x:url(y)', card: '#ABCDEF', header: 'constructor' }, blocks: [{ type: 'constructor' }, { type: 'button', label: 'x', to: 'javascript:alert(1)' }, { type: 'picture', src: 'data:x', wide: 'toString' }, null] });
+  assert.equal(d.look.back, 'back'); assert.equal(d.look.card, '#ABCDEF'); assert.equal(d.look.header, 'left'); assert.deepEqual(d.blocks.map(b => b.type), ['button', 'picture']); assert.equal(d.blocks[0].to, ''); assert.equal(d.blocks[1].src, ''); assert.equal(d.blocks[1].wide, 'yes');
+});
+test('words can be read whatever colours are chosen', () => {
+  for (const s of [...SWATCHES, '#777777', '#ff0000', '#00ff00', '#808000']) { const p = paint(cleanDesign({ look: { card: s }, blocks: [] }).look); for (const k of ['ink', 'link', 'quiet']) assert.ok(contrast(p[k], colour(s)) >= 4.4, `${k} on ${s}`); }
+});
+test('it won’t send a button that goes nowhere', () => {
+  const l = design => letterProblems(onlyLetter({ subject: 'S', design: { blocks: [{ type: 'words', md: 'Hello' }, design] } }), true).join();
+  assert.match(l({ type: 'button', label: 'Go' }), /where the “Go” button goes/); assert.match(l({ type: 'story', title: 'T', label: 'Read' }), /where “Read” goes/); assert.equal(l({ type: 'button' }), ''); assert.equal(l({ type: 'story', label: 'Read' }), '', 'an empty one is left out');
+});
+test('templates are saved, changed and deleted, and one being used elsewhere isn’t overwritten', async () => {
+  const design = READY[2].design, put = (from, name) => s.call('/api/template/save', { from, template: { name, design } }), list = async () => (await s.call('/api/letters')).templates;
+  assert.equal((await put(null, ' ')).status, 400); const { id } = await put(null, 'Monthly'); assert.equal((await list())[0].name, 'Monthly'); assert.deepEqual(cleanDesign((await list())[0].design), design);
+  assert.equal((await put({ id, rev: 1 }, 'Monthly two')).status, 200); assert.equal((await put({ id, rev: 1 }, 'Stale')).status, 409); assert.equal((await list())[0].name, 'Monthly two');
+  s.NEWS.rows("INSERT INTO pictures VALUES ('p.jpg', 'x')"); const withPicture = { blocks: [{ type: 'picture', src: '/images/p.jpg', alt: 'P' }, { type: 'words', md: 'Hi' }] }, t = await s.call('/api/template/save', { from: null, template: { name: 'P', design: withPicture } }), l = await save('draft', { subject: 'P', design: withPicture });
+  await s.call('/api/letter/delete', { id: l.id, rev: 1 }); assert.equal(s.NEWS.rows('SELECT name FROM pictures').length, 1, 'the template still needs it'); await s.call('/api/template/delete', { id: t.id, rev: 1 }); assert.equal(s.NEWS.rows('SELECT name FROM pictures').length, 0);
+  assert.equal((await s.call('/api/template/delete', { id, rev: 2 })).status, 200); assert.equal((await s.call('/api/template/save', { from: null, template: { name: 'x', design } }, {})).status, 403);
+});
+test('newsletters from before templates still open and send', async () => {
+  const NEWS = database(); NEWS.rows("CREATE TABLE letters (id TEXT PRIMARY KEY, rev INTEGER NOT NULL, state TEXT NOT NULL, send_at TEXT, saved_at TEXT NOT NULL, subject TEXT NOT NULL, preview TEXT NOT NULL, body TEXT NOT NULL, broadcast TEXT, claimed_at TEXT, sent_at TEXT, people INTEGER, problem TEXT)"); NEWS.rows("INSERT INTO letters (id, rev, state, saved_at, subject, preview, body) VALUES ('old', 1, 'draft', 'x', 'Old', '', 'Hello **there**')");
+  const [l] = await all({ NEWS }, 'SELECT * FROM letters'); assert.equal(l.design, null); assert.match(newsletter(l, place).html, /Hello <strong>there<\/strong>/); assert.equal(onlyLetter(l).body, 'Hello **there**');
 });

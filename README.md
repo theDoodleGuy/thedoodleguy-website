@@ -33,7 +33,7 @@ A private screen for writing, scheduling, editing and taking down posts, from a 
 
 ### How it looks
 
-Everything that makes it look like one particular business is in `admin/public/brand/`: the colours, fonts, corners and shadows (`brand.css`), the name (`brand.mjs`), the logo and the icon. Swap the files in that folder and every screen changes, so the same admin can be given to someone else in their own style. `app.css` holds only the layout.
+Everything that makes it look like one particular business is in `admin/public/brand/`: the colours, fonts, corners and shadows (`brand.css`), the name (`brand.mjs`), the emails' colours, fonts and wording (`email.mjs`), the logo and the icon. Swap the files in that folder and every screen changes, so the same admin can be given to someone else in their own style. `app.css` holds only the layout.
 
 ### Setting it up
 

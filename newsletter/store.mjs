@@ -8,10 +8,14 @@ export async function db(env) {
     'CREATE INDEX IF NOT EXISTS people_unsynced ON people (synced, state)',
     // state: draft, scheduled, sending, sent. `problem` is why the last try to send didn't work.
     'CREATE TABLE IF NOT EXISTS letters (id TEXT PRIMARY KEY, rev INTEGER NOT NULL, state TEXT NOT NULL, send_at TEXT, saved_at TEXT NOT NULL, subject TEXT NOT NULL, preview TEXT NOT NULL, body TEXT NOT NULL, broadcast TEXT, claimed_at TEXT, sent_at TEXT, people INTEGER, problem TEXT)',
+    // The owner's own templates. The ready-made ones are in admin/public/templates.mjs. `body` is the design's words, as for letters.
+    'CREATE TABLE IF NOT EXISTS templates (id TEXT PRIMARY KEY, rev INTEGER NOT NULL, saved_at TEXT NOT NULL, name TEXT NOT NULL, design TEXT NOT NULL, body TEXT NOT NULL)',
     'CREATE TABLE IF NOT EXISTS pictures (name TEXT PRIMARY KEY, data TEXT NOT NULL)',
     // Confirmation emails sent in the last day, so nobody can use the form to pester people. Addresses are scrambled.
     'CREATE TABLE IF NOT EXISTS asks (who TEXT NOT NULL, at TEXT NOT NULL)'
-  ].map(q => D.prepare(q))).catch(e => { ready.delete(D); throw e; }));
+  ].map(q => D.prepare(q)))
+    // Newsletters from before there were designs have none, and show as plain words.
+    .then(() => D.prepare('ALTER TABLE letters ADD COLUMN design TEXT').bind().run()).catch(e => { if (!/duplicate column/i.test(e.message)) throw e; }).catch(e => { ready.delete(D); throw e; }));
   await ready.get(D);
   return D;
 }

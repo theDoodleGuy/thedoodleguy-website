@@ -1,7 +1,7 @@
 // The typing box, with its buttons, links and pictures. Blog posts and newsletters both use it.
 import { toHtml, toMarkdown } from './markdown.mjs';
 import { h, busy, toast, addPicture, shown } from './ui.mjs';
-import { tidy, ownLink } from './words.mjs';
+import { fixLink, tidy } from './words.mjs';
 import { icon } from './icons.mjs';
 
 // `value` is the Markdown it starts with, and onchange gets the new Markdown. `posts` are the ones that can be linked to.
@@ -52,9 +52,8 @@ export function typingBox({ value, onchange, posts, pictureName, thing = 'post',
   const linkWrong = h('p', { class: 'hint bad', role: 'alert' });
   const closeLink = () => { linkBox.hidden = true; };
   const addLink = () => {
-    let to = ownLink(address.value);
-    if (/^[^\s@/:]+@[^\s@/]+\.\w+$/.test(to)) to = `mailto:${to}`; else if (/^[\w-]+(\.[\w-]+)+(\/|$)/.test(to)) to = `https://${to}`;
-    if (!address.value.trim() || !/^(https?:\/\/[^\s"<>]+\.|mailto:|\/(?!\/))[^\s"<>]*$/i.test(to)) { linkWrong.textContent = 'Choose a post from the list, or type a web address like https://example.com'; return; }
+    const to = fixLink(address.value);
+    if (!to) { linkWrong.textContent = 'Choose a post from the list, or type a web address like https://example.com'; return; }
     putBack();
     const old = within('a');
     if (old) old.setAttribute('href', to);

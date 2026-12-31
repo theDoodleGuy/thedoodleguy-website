@@ -5,7 +5,7 @@ const PUNCT = /[!-/:-@[-`{-~\u2010-\u2027\u2030-\u205e“”‘’…£€]/;
 export const escapeHtml = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const NAMED = { amp: '&', lt: '<', gt: '>', quot: '"', nbsp: ' ' };
 const decode = s => s.replace(/&(?:#(\d+)|(\w+));/g, (all, n, name) => (n ? String.fromCodePoint(Number(n)) : NAMED[name] ?? all));
-const LINK = /^(?:https?:\/\/|mailto:|\/(?!\/)|#)[^\s"<>]*$/i, SRC = /^(?:\/images\/[\w.-]+|https:\/\/[^\s"<>]+)$/;
+export const LINK = /^(?:https?:\/\/|mailto:|\/(?!\/)|#)[^\s"<>]*$/i, SRC = /^(?:\/images\/[\w.-]+|https:\/\/[^\s"<>]+)$/;
 
 // ---------- Markdown to HTML ----------
 function inline(text) {
@@ -134,6 +134,11 @@ function blocks(kids) {
 }
 const BLOCK = /^(p|ul|ol|h2|h3|hr|blockquote)$/, isGap = n => typeof n === 'string' && !n.trim();
 export const toMarkdown = html => blocks(tree(html).kids).join('\n\n');
+
+// For parts of a newsletter that are typed in plain boxes: the same words, links and pictures as Markdown.
+export const plainMarkdown = s => s.split(/\s*\n\s*/).filter(Boolean).map(l => safeStart(escapeText(l.trim()))).join('\n\n');
+export const linkMarkdown = (label, to) => (LINK.test(to) ? `[${escapeText(label)}](${address(to)})` : escapeText(label));
+export const pictureMarkdown = (alt, src) => (SRC.test(src) ? `![${alt.replace(/[\\`*_[\]<>~{}]/g, '')}](${address(src)})` : '');
 
 export const wordsOf = md => toHtml(md).replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
 export const picturesIn = md => [...toHtml(md).matchAll(/<img src="([^"]*)" alt="([^"]*)">/g)].map(([, src, alt]) => ({ src: decode(src), alt: decode(alt) }));

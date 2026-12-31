@@ -2,18 +2,15 @@
 import { HOLD, letterProblems, onlyLetter } from './letter.mjs';
 import { picturesIn } from './markdown.mjs';
 import { slug } from './post.mjs';
-import { h, main, blog, page, api, toast, busy, upload, ask, head, card, empty, search, topBar, headline, board, nextUp } from './ui.mjs';
+import { designer } from './blocks.mjs';
+import { fromPost, gallery, own, saveAsTemplate } from './gallery.mjs';
+import { h, main, blog, page, api, toast, busy, upload, ask, fail, open, post, spare, head, card, empty, search, topBar, headline, board, nextUp } from './ui.mjs';
 import { icon } from './icons.mjs';
 import { brand } from './brand/brand.mjs';
-import { typingBox } from './editor.mjs';
 import { badTime, day, fromUk, inWords, nextMorning, toUk } from './schedule.mjs';
 
 const NAMES = { sent: 'Sent', sending: 'Sending', scheduled: 'Scheduled', hidden: 'Draft' };
 const people = n => `${n.toLocaleString('en-GB')} ${n === 1 ? 'person' : 'people'}`;
-const fail = e => main.replaceChildren(h('div', { class: 'wrong', role: 'alert' }, e.message));
-const post = (path, body) => api(path, JSON.stringify(body));
-// Shows a screen once its details arrive, unless the person has moved on by then.
-const open = async (path, draw) => { const at = location.hash; main.replaceChildren(h('p', { class: 'quiet' }, 'Loading…')); try { const data = await api(path); if (location.hash === at) draw(data); } catch (e) { if (location.hash === at) fail(e); } };
 // Counting down, or on its way. The server's clock decides, in case this device's is wrong.
 let ahead = 0;
 const left = l => Date.parse(l.send_at) - Date.now() - ahead, leaving = l => l.state === 'sending' || (l.state === 'scheduled' && left(l) <= HOLD);
@@ -40,21 +37,26 @@ export const showLetters = () => open('/api/letters', ({ letters, people: n, rea
   const order = ['sending', 'scheduled', 'draft', 'sent'], when = l => l.sent_at || l.saved_at;
   letters.sort((a, b) => order.indexOf(a.state) - order.indexOf(b.state) || (a.state === 'scheduled' ? a.send_at.localeCompare(b.send_at) : when(b).localeCompare(when(a))));
   const next = letters.find(l => l.state === 'scheduled' && !leaving(l)), soon = letters.filter(leaving).map(l => [l, h('span', {})]), words = l => soon.find(([x]) => x === l)?.[1] || status(l);
-  main.replaceChildren(head('Newsletters', `${people(n.active)} on the list`, h('button', { class: 'main', type: 'button', onclick: () => { location.hash = '#/letter/new'; } }, icon('pencil'), 'Write a newsletter')), setUp(ready),
+  main.replaceChildren(head('Newsletters', `${people(n.active)} on the list`, h('a', { class: 'button', href: '#/templates' }, icon('template'), 'Templates'), h('button', { class: 'main', type: 'button', onclick: () => { location.hash = '#/letter/new'; } }, icon('pencil'), 'Write a newsletter')), setUp(ready),
     next ? nextUp('Next one out', next.subject, inWords(next.send_at), `#/letter/${next.id}`) : '',
-    ...(letters.length ? board(letters.map(l => ({ state: l.state === 'draft' ? 'hidden' : l.state, title: l.subject, about: words(l), href: `#/letter/${l.id}`, when: l.state === 'draft' ? null : l.sent_at || l.send_at || l.saved_at })), NAMES, 'newsletters') : [empty('letter', 'Nothing in the post yet', 'Start from one of your blog posts and most of it is written for you.')]));
+    ...(letters.length ? board(letters.map(l => ({ state: l.state === 'draft' ? 'hidden' : l.state, title: l.subject, about: words(l), href: `#/letter/${l.id}`, when: l.state === 'draft' ? null : l.sent_at || l.send_at || l.saved_at })), NAMES, 'newsletters') : [empty('letter', 'Nothing in the post yet', 'Start from a template, or from one of your blog posts and most of it is written for you.')]));
   for (const [l, el] of soon) countDown(l, main.firstChild, x => { el.textContent = status(x); }, showLetters);
 });
-
-// Unsaved writing is kept in this browser, so a phone closing the page doesn't lose it.
-const spare = { get: k => { try { return JSON.parse(localStorage.getItem(`letter:${k}`)); } catch { return null; } }, put: (k, v) => { try { localStorage.setItem(`letter:${k}`, JSON.stringify(v)); } catch { /* full: saving still works */ } }, drop: k => { try { localStorage.removeItem(`letter:${k}`); } catch { /* nothing kept */ } } };
 
 export const showLetter = id => open('/api/letters', data => {
   ahead = data.time - Date.now();
   const found = data.letters.find(l => l.id === id);
   if (id !== 'new' && !found) return fail(new Error('That newsletter isn’t here any more.'));
-  drawLetter(found || { subject: '', preview: '', body: '', state: 'draft', send_at: null }, data);
+  const start = l => { drawLetter({ subject: '', preview: '', state: 'draft', send_at: null, ...l }, data); };
+  if (found || spare.get('new')) return start(found);
+  const chosen = own(data).find(t => t.id === page.template); page.template = null;
+  if (chosen) return start({ design: chosen.design });
+  const from = h('select', { id: 'start', onchange: () => { const p = blog.live.get(from.value); if (p) start(fromPost(p)); } }, h('option', { value: '' }, 'Choose a post'), livePosts().map(p => h('option', { value: p.slug }, p.title)));
+  main.replaceChildren(topBar('#/letters', 'All newsletters'), head('Pick a starting point', 'You can change everything about it once you’re in.'),
+    card(null, null, h('label', { for: 'start' }, 'Start from a blog post'), from, h('p', { class: 'hint' }, 'Puts in its picture, title, teaser and a link.')), ...gallery(data, t => [h('button', { type: 'button', class: 'main', 'aria-label': `Use ${t.name}`, onclick: () => start({ design: t.design }) }, 'Use this')]));
+  scrollTo(0, 0);
 });
+const livePosts = () => [...blog.live.values()].filter(p => Date.parse(p.date) <= Date.now()).sort((a, b) => b.date.localeCompare(a.date));
 // After Send now: how long is left, and one button to cancel. Nothing else can be pressed, so it can't be sent twice.
 function drawLeaving(l, { people: n }) {
   const title = h('h2', {}), time = h('span', { class: 'big', role: 'timer' }), note = h('p', { role: 'status' }), say = (el, t) => { if (el.textContent !== t) el.textContent = t; };
@@ -78,25 +80,16 @@ function drawLetter(source, data) {
     return main.replaceChildren(bar(see, again), head(source.subject, status(source)), card(null, null, 'It’s on its way or already in people’s inboxes, so it can’t be changed.'));
   }
   const kept = spare.get(key), from = isNew ? null : kept?.from || { id: source.id, rev: source.rev };
-  let l = kept?.l || onlyLetter(source), send_at = kept ? kept.send_at : source.state === 'draft' ? null : source.send_at, later = !!send_at, timer, box;
+  let l = onlyLetter(kept?.l || source), send_at = kept ? kept.send_at : source.state === 'draft' ? null : source.send_at, later = !!send_at, timer;
   page.dirty = !!kept;
   const state = h('span', { role: 'status' }, kept ? 'Not saved yet' : ''), wrong = h('div', { class: 'wrong', hidden: true, role: 'alert', tabindex: '-1' });
-  const keep = () => spare.put(key, { l, from, send_at });
+  const keep = page.keep = () => spare.put(key, { l, from, send_at });
   const touch = () => { page.dirty = true; state.textContent = 'Not saved yet'; drawSeen(); clearTimeout(timer); timer = setTimeout(() => { if (page.dirty && main.contains(wrong)) keep(); }, 400); };
   const preview = h('input', { id: 'preview', maxlength: '200', oninput: () => { l.preview = preview.value; touch(); } });
   // How it will look in an inbox, from what's been typed so far.
   const seen = h('div', { class: 'seen' }), drawSeen = () => seen.replaceChildren(h('span', {}, (sender || brand.name).replace(/\s*<.*/, '')), h('b', { class: 'cut' }, l.subject || 'Your subject'), h('span', { class: 'cut' }, l.preview || 'Your preview line'));
-  const live = [...blog.live.values()].filter(p => Date.parse(p.date) <= Date.now()).sort((a, b) => b.date.localeCompare(a.date));
-
-  const words = h('section', { class: 'words' });
-  const drawWords = () => { box = typingBox({ value: l.body, posts: live, thing: 'newsletter', email: true, pictureName: () => slug(l.subject) || 'newsletter', onchange: body => { l.body = body; touch(); } }); words.replaceChildren(h('h2', { id: 'words-label', class: 'unseen' }, 'The newsletter'), h('p', { class: 'hint' }, 'Type here, or paste from Google Docs or Word. Your name and the unsubscribe link are added for you.'), ...box.parts); };
-  const top = h('div');
-  const drawTop = () => { preview.value = l.preview; top.replaceChildren(headline('subject', 'Subject', l.subject, 150, v => { l.subject = v; touch(); })); };
-  const start = h('select', { id: 'start', onchange: () => {
-    const p = blog.live.get(start.value); if (!p) return;
-    l = { subject: p.title.slice(0, 150), preview: '', body: `${mdText(p.excerpt)}\n\n[Read the whole thing](/blog/${p.slug}/)` };
-    drawTop(); drawWords(); touch();
-  } }, h('option', { value: '' }, 'Choose a post, or just start writing'), live.map(p => h('option', { value: p.slug }, p.title)));
+  const editor = designer({ design: l.design, posts: livePosts(), subject: l.subject, address: data.address, looks: own(data), pictureName: () => slug(l.subject) || 'newsletter', onchange: design => { l.design = design; touch(); } });
+  const keepLook = h('button', { type: 'button', class: 'small', onclick: () => busy(keepLook, 'Saving…', () => saveAsTemplate(l.design, l.subject)).catch(e => toast(e.message)) }, 'Save as a template');
 
   const send = (button, label, how) => busy(button, label, async () => {
     const next = onlyLetter(l), bad = [...(how === 'scheduled' ? badTime(send_at).map(w => w.replace('goes live', 'goes out')) : []), ...letterProblems(next, how === 'scheduled' || how === 'now')];
@@ -120,19 +113,17 @@ function drawLetter(source, data) {
   const bin = h('button', { type: 'button', class: 'danger', onclick: async () => { if (await ask('Delete this newsletter for good?', 'It can’t be brought back.', 'Delete it', { danger: true })) busy(bin, 'Deleting…', async () => { await post('/api/letter/delete', { id: source.id, rev: source.rev }); await done('#/letters', 'Deleted.'); }).catch(e => toast(e.message)); } }, 'Delete it');
   const old = kept ? h('div', { class: 'progress', role: 'status' }, h('p', {}, 'Your unsaved changes are here. Check any pictures you’d just added.'), h('button', { type: 'button', class: 'small danger', onclick: () => { clearTimeout(timer); page.dirty = false; spare.drop(key); showLetter(key); } }, 'Throw them away')) : '';
 
-  drawTop(); drawWords(); name(); drawSeen();
+  preview.value = l.preview; name(); drawSeen();
   main.replaceChildren(bar(state, see, draft, first), h('h1', { class: 'unseen' }, isNew ? 'New newsletter' : source.subject), setUp(ready), old, wrong, isNew ? '' : h('p', { class: 'quiet' }, status(source)),
-    h('div', { class: 'desk' }, h('div', {},
-      isNew && !kept ? card(null, null, h('label', { for: 'start' }, 'Start from a blog post'), start, h('p', { class: 'hint' }, 'Puts in its title, teaser and a link. Change anything you like.')) : '',
-      top, words),
+    h('div', { class: 'desk' }, h('div', {}, headline('subject', 'Subject', l.subject, 150, v => { l.subject = v; editor.subject(v); touch(); }), ...editor.parts),
     h('div', {},
       card('When it goes out', `To ${people(n.active)}, from ${sender || 'an address that isn’t set yet'}.`, h('div', { class: 'field' }, h('label', { for: 'when' }, 'Send it'), when), timed),
       card('How it looks in an inbox', null, seen, h('label', { for: 'preview' }, 'Preview line'), preview, h('p', { class: 'hint' }, 'The grey words after the subject. You can leave it empty. About 50 characters of the subject shows on a phone.')),
+      h('details', { class: 'card' }, h('summary', {}, 'Colours and fonts'), ...editor.look, h('h3', {}, 'Use this design again'), h('p', { class: 'hint' }, 'Keeps a copy of the blocks, words and colours with your templates.'), keepLook),
       card('Check it first', `Sends what’s on this page to you, at ${me}.`, test),
       isNew ? '' : card('Delete it', 'This can’t be undone.', bin))));
   scrollTo(0, 0);
 }
-const mdText = s => s.replace(/[\\`*_[\]<~]/g, '\\$&');
 
 // ---------- subscribers ----------
 const LEFT = { unsubscribed: 'Unsubscribed', bounced: 'Address doesn’t work', complained: 'Marked it as junk', removed: 'You took them off' };

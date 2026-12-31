@@ -53,7 +53,7 @@ async function route(request, env, { pathname, searchParams }, me) {
   if (go === 'POST /api/picture') return picture(request, env, searchParams.get('name') || '');
   if (go === 'POST /api/save') return json(await save(env, await request.json()));
   if (go === 'POST /api/delete') return json(await remove(env, await request.json()));
-  if (/^\/api\/(letter|people)/.test(pathname)) {
+  if (/^\/api\/(letter|template|people)/.test(pathname)) {
     const takePicture = async name => (await (await db(env)).prepare('SELECT data FROM pictures WHERE name = ?').bind(name).first())?.data;
     const out = await desk(env, { method: request.method, pathname, searchParams, me, takePicture, body: request.method === 'GET' ? null : await request.json() });
     if (out) return json(out);
