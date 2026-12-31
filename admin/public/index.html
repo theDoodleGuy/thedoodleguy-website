@@ -3,13 +3,18 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>theDoodleGuy blog manager</title>
+  <title>Blog and newsletter</title>
+  <link rel="icon" href="/brand/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/brand/brand.css">
   <link rel="stylesheet" href="/app.css">
   <script type="module" src="/app.mjs"></script>
 </head>
 <body>
-  <header class="top"><a href="#/">theDoodleGuy blog</a><span id="site-state" role="status"></span></header>
-  <nav class="tabs" aria-label="Sections"><a href="#/">Blog posts</a><a href="#/letters">Newsletters</a><a href="#/people">Subscribers</a></nav>
+  <header class="side">
+    <a class="logo" href="#/"><img src="/brand/logo.svg" alt="Home"></a>
+    <nav class="tabs" aria-label="Sections"><a href="#/" data-icon="post">Blog posts</a><a href="#/letters" data-icon="letter">Newsletters</a><a href="#/people" data-icon="people">Subscribers</a></nav>
+    <div class="foot"><span id="site-state" role="status"></span><a id="site-link" target="_blank" rel="noopener" hidden>Visit your site</a></div>
+  </header>
   <main id="main" tabindex="-1"><p class="quiet">Loading your posts…</p></main>
   <div id="toast" role="status" aria-live="polite"></div>
 </body>

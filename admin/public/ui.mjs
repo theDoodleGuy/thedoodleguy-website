@@ -1,5 +1,6 @@
 // What every page of the blog manager uses: making page elements, asking the server, and pictures.
 import { readPost } from './post.mjs';
+import { icon } from './icons.mjs';
 
 export const $ = (s, el = document) => el.querySelector(s);
 // Builds page elements. Text is always set as text, so nothing typed in a post can run as code.
@@ -28,6 +29,7 @@ export async function api(path, body, type = 'application/json') {
 export async function load() {
   const { site, savedAt, files, drafts } = await api('/api/posts');
   Object.assign(blog, { site, savedAt });
+  const visit = $('#site-link'); visit.href = site; visit.hidden = false;
   blog.live = new Map(files.map(f => { const p = readPost(f.name, f.text); return [p.slug, { ...p, oid: f.oid }]; }));
   blog.drafts = new Map(drafts.map(d => [d.id, d]));
   watchSite();
@@ -47,7 +49,8 @@ async function watchSite() {
   if (turn !== watching) return; // a newer save is being watched instead
   built = now;
   const waiting = built && ([...blog.live.values()].some(p => !isUp(p)) || Object.keys(built).some(s => !blog.live.has(s))), late = Date.now() - new Date(blog.savedAt) > LATE;
-  $('#site-state').textContent = !built ? '' : !waiting ? 'Site is up to date' : late ? 'Last change didn’t publish' : 'Updating the site…';
+  const state = $('#site-state'); state.dataset.state = !waiting ? 'ready' : late ? 'late' : 'waiting';
+  state.textContent = !built ? '' : !waiting ? 'Site is up to date' : late ? 'Last change didn’t publish' : 'Updating the site…';
   for (const d of draws) d(late);
   if (waiting && !late) setTimeout(() => { if (turn === watching) watchSite(); }, 5000);
 }
@@ -73,10 +76,50 @@ export function updatingMark(p) { const m = h('span'); return p.oid ? follow(m, 
 let toastTimer;
 export function toast(text) { $('#toast').textContent = text; clearTimeout(toastTimer); toastTimer = setTimeout(() => { $('#toast').textContent = ''; }, 7000); }
 export async function busy(button, label, work) {
-  const was = button.textContent;
+  const was = [...button.childNodes];
   button.disabled = true; button.textContent = label;
-  try { return await work(); } finally { button.disabled = false; button.textContent = was; }
+  try { return await work(); } finally { button.disabled = false; button.replaceChildren(...was); }
 }
+// Asks before something that matters. Answers true only if they press the button that says what will happen.
+export function ask(title, text, yes, { danger = false, no = 'Cancel' } = {}) {
+  document.querySelector('dialog')?.close();
+  return new Promise(answer => {
+    const box = h('dialog', { 'aria-labelledby': 'ask-title', onclose: () => { box.remove(); answer(box.returnValue === 'yes'); } }, h('h2', { id: 'ask-title' }, title), h('p', {}, text),
+      h('div', { class: 'row' }, h('button', { type: 'button', autofocus: true, onclick: () => box.close() }, no), h('button', { type: 'button', class: danger ? 'danger' : 'main', onclick: () => box.close('yes') }, yes)));
+    document.body.append(box); box.showModal();
+  });
+}
+
+// ---------- the parts every screen is made of ----------
+export const head = (title, about, ...buttons) => h('div', { class: 'head' }, h('div', {}, h('h1', {}, title), about && h('p', { class: 'quiet' }, about)), h('div', { class: 'row' }, buttons));
+export const card = (title, about, ...kids) => h('section', { class: 'card' }, title && h('h2', {}, title), about && h('p', { class: 'quiet' }, about), kids);
+export const empty = (picture, title, text) => h('div', { class: 'empty' }, icon(picture), h('p', { class: 'note' }, title), h('p', {}, text));
+export const search = (id, label, oninput) => h('div', { class: 'search' }, icon('search'), h('input', { id, type: 'search', 'aria-label': label, placeholder: label, autocapitalize: 'none', autocomplete: 'off', oninput }));
+// The top of a page for writing: the way back, and the buttons that save. On a phone the buttons sit at the bottom.
+export const topBar = (to, words, ...buttons) => h('div', { class: 'bar-top' }, h('a', { class: 'back', href: to }, icon('back'), words), h('div', { class: 'save' }, buttons));
+// The big line at the top of a page for writing. It grows as it's typed in.
+export function headline(id, label, value, max, oninput) {
+  const el = h('textarea', { id, rows: '1', maxlength: String(max), onkeydown: e => { if (e.key === 'Enter') e.preventDefault(); }, oninput: () => { fit(); oninput(el.value.replace(/\s*\n\s*/g, ' ')); } });
+  const fit = () => { el.style.height = 'auto'; el.style.height = `${el.scrollHeight + 3}px`; };
+  el.value = value; new ResizeObserver(() => { if (el.offsetWidth !== el.was) { el.was = el.offsetWidth; fit(); } }).observe(el);
+  document.fonts?.ready.then(fit);
+  return h('div', { class: 'headline' }, h('label', { for: id }, label), el);
+}
+// A list with buttons to narrow it down. Each item is { state, title, when, about, href, tags }, already in order.
+export function board(items, names, thing) {
+  let only = '', typed = '';
+  const list = h('ul', { class: 'list' }), none = h('p', { class: 'quiet', role: 'status' });
+  const mark = i => { const d = i.when && new Date(i.when), part = o => d.toLocaleDateString('en-GB', { timeZone: 'Europe/London', ...o }); return h('span', { class: 'date' }, d ? [h('strong', {}, part({ day: 'numeric' })), part({ month: 'short', year: '2-digit' })] : icon('pencil')); };
+  const chips = [['', 'All'], ...Object.entries(names).filter(([k]) => items.some(i => i.state === k))].map(([k, name]) => h('button', { type: 'button', 'aria-pressed': String(!k), onclick: e => { only = k; for (const c of chips) c.setAttribute('aria-pressed', String(c === e.currentTarget)); draw(); } }, name, h('small', {}, String(items.filter(i => !k || i.state === k).length))));
+  const draw = () => {
+    const fits = items.filter(i => (!only || i.state === only) && i.title.toLowerCase().includes(typed));
+    list.replaceChildren(...fits.map(i => h('li', {}, h('a', { class: 'item', href: i.href }, mark(i), h('span', {}, h('b', {}, i.title), h('small', {}, i.about)), h('span', { class: 'tags' }, i.tags, h('span', { class: `tag ${i.state}` }, names[i.state]))))));
+    list.hidden = !fits.length; none.textContent = fits.length ? '' : `No ${thing} match that.`; none.hidden = !!fits.length;
+  };
+  draw();
+  return [h('div', { class: 'tools' }, h('div', { class: 'chips', role: 'group', 'aria-label': `Which ${thing} to show` }, chips), items.length > 5 && search('search', `Search ${thing}`, e => { typed = e.target.value.trim().toLowerCase(); draw(); })), list, none];
+}
+export const nextUp = (words, title, when, href) => h('a', { class: 'next', href }, h('span', {}, h('span', { class: 'note' }, words), h('b', {}, title)), h('span', {}, when));
 
 // ---------- pictures ----------
 export const fresh = new Map(); // file name -> { blob, url } for pictures not saved yet

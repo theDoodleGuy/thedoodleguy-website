@@ -82,8 +82,8 @@ await step('edits a published post, changing only what was changed', async () =>
   assert.equal(after.length, before.length); assert.deepEqual(after.filter((l, i) => l !== before[i]), ['excerpt: "New teaser."']);
 });
 await step('takes a post down, keeps it as a draft, then deletes it', async () => {
-  await page.goto(`${s.url}/#/post/docs`); await page.waitForFunction(() => document.querySelector('h1').textContent === 'Pasted from Docs'); await press('Take it off the blog'); await toast('Taken off the blog');
-  assert.equal(s.file('docs'), null); assert.equal(drafts()[0].slug, 'docs'); await press('Delete this draft'); await toast('Draft deleted'); assert.deepEqual(drafts(), []);
+  await page.goto(`${s.url}/#/post/docs`); await page.waitForFunction(() => document.querySelector('h1').textContent === 'Pasted from Docs'); await press('Take it off the blog'); await press('Take it off'); await toast('Taken off the blog');
+  assert.equal(s.file('docs'), null); assert.equal(drafts()[0].slug, 'docs'); await press('Delete this draft'); await press('Delete it'); await toast('Draft deleted'); assert.deepEqual(drafts(), []);
 });
 await step('fits the phone, and nothing went wrong behind the scenes', async () => {
   for (const at of ['#/', '#/new', '#/post/how-to-build-ai-agents']) { await page.goto(`${s.url}/${at}`); await page.waitForTimeout(200); assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), at); }

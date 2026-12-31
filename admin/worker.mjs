@@ -11,7 +11,7 @@ import { first as fromNews } from '../newsletter/store.mjs';
 
 const json = (body, status = 200) => Response.json(body, { status, headers: { 'Cache-Control': 'no-store' } });
 const SAFE = { 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer', 'X-Robots-Tag': 'noindex' };
-const policy = env => ({ ...SAFE, 'Content-Security-Policy': `default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob: https:; connect-src 'self' ${env.SITE_URL}; form-action 'none'; base-uri 'none'; frame-ancestors 'none'` });
+const policy = env => ({ ...SAFE, 'Content-Security-Policy': `default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' blob: https:; connect-src 'self' ${env.SITE_URL}; form-action 'none'; base-uri 'none'; frame-ancestors 'none'` });
 class Problem extends Error { constructor(message, status) { super(message); this.status = status; } }
 const CHANGED = 'This was changed somewhere else since you opened it. Reload the page, then make your change again.';
 const PICTURE = /^[a-z0-9-]{1,80}\.(webp|jpg)$/, SHA = /^[0-9a-f]{40}$/;

@@ -1,7 +1,9 @@
 // The blog manager: the list of posts, the page for writing one, and moving between screens. Newsletters are in newsletter.mjs.
 import { PILLARS, problems, slug, slugOf } from './post.mjs';
 import { picturesIn } from './markdown.mjs';
-import { h, main, blog, page, api, load, viewLink, progress, updatingMark, toast, busy, upload, fresh, fileOf } from './ui.mjs';
+import { $, h, main, blog, page, api, load, viewLink, progress, updatingMark, toast, busy, upload, fresh, fileOf, ask, head, card, empty, topBar, headline, board, nextUp } from './ui.mjs';
+import { icon } from './icons.mjs';
+import { brand } from './brand/brand.mjs';
 import { typingBox } from './editor.mjs';
 import { showLetters, showLetter, showPeople } from './newsletter.mjs';
 import { badTime, day, dueWords, fromUk, inWords, nextMorning, toUk } from './schedule.mjs';
@@ -34,19 +36,21 @@ const spare = {
 function showList() {
   const order = ['scheduled', 'hidden', 'live'], when = p => p.publish_at || p.date || p.saved_at;
   const posts = [...blog.drafts.values(), ...blog.live.values()].sort((a, b) => order.indexOf(stage(a)) - order.indexOf(stage(b)) || (stage(a) === 'scheduled' ? when(a).localeCompare(when(b)) : (b.saved_at || b.date).localeCompare(a.saved_at || a.date)));
-  main.replaceChildren(h('h1', {}, 'Blog posts'),
-    h('div', { class: 'row field' }, h('button', { class: 'main', type: 'button', onclick: () => { location.hash = '#/new'; } }, 'Write a new post')),
-    spare.get({}) ? h('p', { class: 'card' }, 'You have a new post that isn’t saved yet. ', h('a', { href: '#/new' }, 'Carry on writing')) : '',
-    h('ul', { class: 'list' }, posts.map(p => h('li', {}, h('a', { class: 'item', href: linkTo(p) },
-      h('span', {}, h('b', {}, p.title), stage(p) === 'live' ? day(p.date) : p.publish_at ? dueWords(p.publish_at) : p.oid ? `Goes live on ${day(p.date)}` : 'Only you can see it', updatingMark(p)), h('i', { class: `tag ${stage(p)}` }, NAMES[stage(p)]))))));
+  const next = posts.find(p => stage(p) === 'scheduled'), n = k => posts.filter(p => stage(p) === k).length;
+  main.replaceChildren(head('Blog posts', n('live') ? `${n('live')} on your site` : null, h('button', { class: 'main', type: 'button', onclick: () => { location.hash = '#/new'; } }, icon('pencil'), 'Write a new post')),
+    spare.get({}) ? h('p', { class: 'progress' }, 'You have a new post that isn’t saved yet. ', h('a', { href: '#/new' }, 'Carry on writing')) : '',
+    next ? nextUp('Next one out', next.title, inWords(when(next)), linkTo(next)) : '',
+    ...(posts.length ? board(posts.map(p => ({ state: stage(p), title: p.title, href: linkTo(p), when: stage(p) === 'hidden' ? null : when(p),
+      about: [stage(p) === 'live' ? p.readTime && `${p.readTime} read` : p.publish_at ? dueWords(p.publish_at) : p.oid ? `Goes live on ${day(p.date)}` : 'Only you can see it', updatingMark(p)], tags: topic(p.pillar) })), NAMES, 'posts') : [empty('post', 'A blank page!', 'Write your first post and it will show up here.')]));
 }
+const topic = name => (PILLARS.includes(name) ? h('span', { class: `topic topic-${PILLARS.indexOf(name) % 3 + 1}` }, name) : null);
 
 // ---------- writing ----------
 function showPost(source) {
   const kept = spare.get(source), isLive = !!source.oid, isNew = !isLive && !source.id;
   let from = isLive ? { slug: source.slug, oid: source.oid } : isNew ? null : { id: source.id, rev: source.rev };
   let p = { ...source };
-  if (source.locked) return main.replaceChildren(h('a', { href: '#/' }, 'Back to all posts'), h('h1', {}, source.title), h('div', { class: 'card' }, h('p', {}, 'This post has something in it that this screen can’t edit safely, such as a table or code. Ask Claude to change it for you.')), h('div', { class: 'save' }, viewLink(source)));
+  if (source.locked) return main.replaceChildren(topBar('#/', 'All posts', viewLink(source)), head(source.title), card(null, null, 'This post has something in it that this screen can’t edit safely, such as a table or code. Ask Claude to change it for you.'));
   if (kept) {
     p = kept.p; from = kept.from;
     // Pictures that were never uploaded went when the page closed.
@@ -57,7 +61,7 @@ function showPost(source) {
   const state = h('span', { role: 'status' }, kept ? 'Not saved yet' : ''), wrong = h('div', { class: 'wrong', hidden: true, role: 'alert', tabindex: '-1' });
   let timer;
   const keep = () => spare.put(source, { p, from, was: { slug: source.slug, title: source.title } });
-  const touch = () => { page.dirty = true; state.textContent = 'Not saved yet'; drawButtons(); clearTimeout(timer); timer = setTimeout(() => { if (page.dirty && main.contains(rich)) keep(); }, 400); };
+  const touch = () => { page.dirty = true; state.textContent = 'Not saved yet'; drawButtons(); drawSeen(); clearTimeout(timer); timer = setTimeout(() => { if (page.dirty && main.contains(rich)) keep(); }, 400); };
   const text = (id, label, key, hint, max, tag = 'input') => { const el = h(tag, { id, maxlength: String(max), rows: tag === 'textarea' ? '3' : null, oninput: () => { p[key] = el.value.replace(/\s*\n\s*/g, ' '); touch(); } }); el.value = p[key] || ''; return h('div', { class: 'field' }, h('label', { for: id }, label), el, hint && h('p', { class: 'hint' }, hint)); };
 
   // The words
@@ -100,31 +104,43 @@ function showPost(source) {
     if (timed.hidden) p.publish_at = null; else { p.publish_at = nextMorning(t => !taken.has(t)); at.value = toUk(p.publish_at); }
     touch();
   } }, h('option', { value: 'now' }, 'When I press Publish'), h('option', { value: 'later', selected: later() }, 'At a set date and time'));
-  const down = h('button', { type: 'button', class: 'danger', onclick: () => { if (confirm('Take this post off the blog? It’s kept here as a draft.')) send(down, 'Taking it down…', 'draft'); } }, 'Take it off the blog');
-  const bin = h('button', { type: 'button', class: 'danger', onclick: () => {
-    if (!confirm('Delete this draft for good? It can’t be brought back.')) return;
+  const down = h('button', { type: 'button', class: 'danger', onclick: async () => { if (await ask('Take this post off the blog?', 'People won’t be able to read it. It’s kept here as a draft.', 'Take it off', { danger: true })) send(down, 'Taking it down…', 'draft'); } }, 'Take it off the blog');
+  const bin = h('button', { type: 'button', class: 'danger', onclick: async () => {
+    if (!await ask('Delete this draft for good?', 'It can’t be brought back.', 'Delete it', { danger: true })) return;
     busy(bin, 'Deleting…', async () => { await api('/api/delete', JSON.stringify({ id: source.id, rev: source.rev })); await done('#/', 'Draft deleted.'); }).catch(e => toast(e.message));
   } }, 'Delete this draft');
-  const back = kept ? h('div', { class: 'card', role: 'status' }, h('p', {}, 'Your unsaved changes from last time are back. Check any pictures you’d just added.'), h('button', { type: 'button', class: 'small danger', onclick: () => { clearTimeout(timer); page.dirty = false; spare.drop(source); showPost(source); } }, 'Throw them away')) : '';
+  const back = kept ? h('div', { class: 'progress', role: 'status' }, h('p', {}, 'Your unsaved changes from last time are back. Check any pictures you’d just added.'), h('button', { type: 'button', class: 'small danger', onclick: () => { clearTimeout(timer); page.dirty = false; spare.drop(source); showPost(source); } }, 'Throw them away')) : '';
   const about = isLive ? (stage(source) === 'live' ? `Published ${day(source.date)}` : `Goes live on ${day(source.date)}. It’s already in the site’s public files.`) : source.publish_at ? `${dueWords(source.publish_at)}. Only you can see it until then.` : 'Draft. Only you can see it.';
 
-  main.replaceChildren(h('a', { href: '#/' }, 'Back to all posts'), h('h1', {}, isNew ? 'New post' : source.title), ...(isNew ? [] : [h('p', { class: 'quiet' }, about), progress(source)]), back, wrong,
-    h('section', { class: 'card' }, text('title', 'Title', 'title', 'The headline on the page.', 120), h('div', {}, h('label', { for: 'pillar' }, 'Topic'), pillar, h('p', { class: 'hint' }, 'Sets the coloured tag and the blog page’s filter buttons.'))),
-    h('section', { class: 'card' }, h('h2', { id: 'words-label' }, 'The post'), h('p', { class: 'quiet' }, 'Type here, or paste from Google Docs or Word. The reading time is worked out for you.'),
-      ...parts),
-    h('section', { class: 'card' }, h('h2', {}, 'Teaser'), text('excerpt', 'One or two sentences', 'excerpt', 'Shown on the blog page and the homepage.', 400, 'textarea')),
-    h('section', { class: 'card' }, h('h2', {}, 'Google and web address'), h('p', { class: 'quiet' }, 'Leave these empty to use the title and teaser.'), text('seo-title', 'Google title', 'metaTitle', 'About 60 characters fits.', 160), text('seo-words', 'Google description', 'description', 'About 155 characters fits.', 400, 'textarea'),
-      isLive ? h('p', { class: 'hint' }, `Web address: ${blog.site}/blog/${source.slug}/. It stays the same so links keep working.`) : text('slug', 'Web address ending', 'slug', 'Short is best, like my-to-do-list. It can’t be changed once the post is published.', 80)),
-    isLive ? '' : h('section', { class: 'card' }, h('h2', {}, 'When it goes on the blog'), h('div', { class: 'field' }, h('label', { for: 'when' }, 'Publish it'), when), timed),
-    isNew ? '' : h('section', { class: 'card' }, isLive ? down : bin),
-    h('div', { class: 'save' }, state, isNew ? null : viewLink(source), draft, first));
+  // What a search result will look like, from what's been typed so far.
+  const seen = h('div', { class: 'seen' }), drawSeen = () => seen.replaceChildren(h('span', {}, `${new URL(blog.site).host} › blog › ${slugOf(p) || '…'}`), h('b', { class: 'cut' }, p.metaTitle || p.title || 'Your title'), h('span', { class: 'cut' }, p.description || p.excerpt || 'Your teaser'));
+
+  main.replaceChildren(topBar('#/', 'All posts', state, isNew ? null : viewLink(source), draft, first), h('h1', { class: 'unseen' }, isNew ? 'New post' : source.title), back, wrong, ...(isNew ? [] : [h('p', { class: 'quiet' }, about), progress(source)]),
+    h('div', { class: 'desk' }, h('div', {}, headline('title', 'Title', p.title || '', 120, v => { p.title = v; touch(); }),
+      h('section', { class: 'words' }, h('h2', { id: 'words-label', class: 'unseen' }, 'The post'), h('p', { class: 'hint' }, 'Type here, or paste from Google Docs or Word. The reading time is worked out for you.'), ...parts),
+      card('Teaser', null, text('excerpt', 'One or two sentences', 'excerpt', 'Shown on the blog page and the homepage.', 400, 'textarea'))),
+    h('div', {},
+      isLive ? '' : card('When it goes on the blog', null, h('div', { class: 'field' }, h('label', { for: 'when' }, 'Publish it'), when), timed),
+      card('Topic', null, h('label', { for: 'pillar', class: 'unseen' }, 'Topic'), pillar, h('p', { class: 'hint' }, 'Sets the coloured tag and the blog page’s filter buttons.')),
+      card('How Google shows it', null, seen, text('seo-title', 'Google title', 'metaTitle', 'Leave empty to use the title. About 60 characters fits.', 160), text('seo-words', 'Google description', 'description', 'Leave empty to use the teaser. About 155 characters fits.', 400, 'textarea'),
+        isLive ? h('p', { class: 'hint' }, 'The web address stays the same so links keep working.') : text('slug', 'Web address ending', 'slug', 'Short is best, like my-to-do-list. It can’t be changed once the post is published.', 80)),
+      isNew ? '' : card(isLive ? 'Take it down' : 'Delete it', isLive ? 'It’s kept here as a draft, so you can put it back.' : 'This can’t be undone.', isLive ? down : bin))));
+  drawSeen();
   drawButtons(); scrollTo(0, 0);
 }
 
 // ---------- moving about ----------
 let here = location.hash;
+document.title = `${brand.name} blog and newsletter`;
+$('.logo img').alt = brand.name;
+for (const a of document.querySelectorAll('.tabs a')) a.prepend(icon(a.dataset.icon));
 function route() {
-  if (page.dirty && location.hash !== here && !confirm('Leave without saving your changes?')) { history.replaceState(null, '', here || '#/'); return; }
+  if (page.dirty && location.hash !== here) {
+    const to = location.hash || '#/'; history.replaceState(null, '', here || '#/');
+    ask('Leave without saving?', 'What you’ve typed is kept in this browser for when you come back.', 'Leave', { no: 'Stay here' }).then(yes => { if (yes) { page.dirty = false; location.hash = to; } });
+    return;
+  }
+  document.querySelector('dialog')?.close();
   page.dirty = false; here = location.hash; spare.follow();
   const [, kind, id] = /^#\/(post|draft)\/([a-z0-9-]+)$/.exec(here) || [], found = kind === 'post' ? blog.live.get(id) : kind && blog.drafts.get(id);
   const letter = /^#\/letter\/([a-z0-9-]+)$/.exec(here)?.[1];

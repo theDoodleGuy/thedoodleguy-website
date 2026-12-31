@@ -1,0 +1,20 @@
+/* Everything that makes this admin look like one particular business. To make it look like another, replace the files
+   in this folder: brand.css, brand.mjs, logo.svg, icon.svg and the fonts. Nothing outside this folder has a colour or font in it. */
+@font-face { font-family: Display; src: url(display.woff2) format("woff2"); font-display: swap; }
+@font-face { font-family: Text; src: url(text.woff2) format("woff2"); font-weight: 200 800; font-display: swap; }
+@font-face { font-family: Hand; src: url(hand.woff2) format("woff2"); font-weight: 400 700; font-display: swap; }
+:root {
+  --font-display: Display, "Arial Black", sans-serif; --display-weight: 400; --display-space: -.015em;
+  --font-text: Text, system-ui, sans-serif;
+  --font-note: Hand, cursive; --note-size: 1.55rem;
+
+  --ink: #17161a; --quiet: #5c5a66; --line: #dedbd0; --field: #85828f;
+  --paper: #fffef8; --sheet: #fff; --wash: #f6f4ea;
+  --highlight: #ffe94a; --highlight-ink: #17161a;
+  --action: #2b4eff; --action-ink: #fff;
+  --bad: #b3202f; --bad-back: #ffecea; --good: #14663c; --good-back: #dff5e8; --wait: #6b4e00; --wait-back: #fff4b8;
+  --topic-1: #ffe94a; --topic-2: #d6e0ff; --topic-3: #ffdad6;
+
+  --edge: 2.5px; --round: 14px; --round-button: 99px; --lift: 5px 5px 0 var(--ink); --lift-small: 3px 3px 0 var(--ink);
+  --texture: linear-gradient(rgba(43, 78, 255, .05) 1px, transparent 1px), linear-gradient(90deg, rgba(43, 78, 255, .05) 1px, transparent 1px); --texture-size: 34px 34px;
+}
