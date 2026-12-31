@@ -12,7 +12,7 @@ Sign-ups, the subscriber list, writing and scheduled sending, all in the blog ma
 ## How it behaves
 
 - Nobody joins until they press a button in a confirmation email.
-- It checks for something to send every five minutes, prompted by the blog manager's timer (Cloudflare's free plan allows only five timers per account). "Send now" waits for that check too, so there's a moment to stop it.
+- It checks for something to send every five minutes, prompted by the blog manager's timer (Cloudflare's free plan allows only five timers per account). "Send now" counts down for two minutes first, so it can be cancelled (`HOLD` in `admin/public/letter.mjs`). The screen then sends it straight away. If the screen has been closed, the next check does.
 - A newsletter never goes out twice, even if Resend's answer gets lost. A clear refusal turns it back into a draft and says why.
 - Unsubscribes, dead addresses and junk complaints take people off the list automatically. Only they can put themselves back.
 - Each brand has its own segment and topic at Resend, so leaving one brand's list doesn't touch another's.

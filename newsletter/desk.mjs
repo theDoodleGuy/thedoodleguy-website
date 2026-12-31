@@ -1,5 +1,5 @@
 // The private side: what the newsletter screens ask for. The blog manager's Worker checks the sign-in before calling this.
-import { letterProblems, onlyLetter } from '../admin/public/letter.mjs';
+import { HOLD, letterProblems, onlyLetter } from '../admin/public/letter.mjs';
 import { picturesIn } from '../admin/public/markdown.mjs';
 import { badTime } from '../admin/public/schedule.mjs';
 import { newsletter } from './letter.mjs';
@@ -8,17 +8,29 @@ import { all, cleanEmail, first, now, run, validEmail } from './store.mjs';
 const CHANGED = 'This was changed or sent since you opened it. Reload the page to see how it is now.';
 const refuse = (message, status = 400) => { throw Object.assign(new Error(message), { status, tell: true }); };
 const DAY = 86400e3, count = env => first(env, "SELECT COALESCE(SUM(state = 'active'), 0) AS active, COALESCE(SUM(state = 'left'), 0) AS gone, COALESCE(SUM(state = 'active' AND agreed_at > ?), 0) AS recent, COALESCE(SUM(state = 'active' AND synced = 0), 0) AS waiting FROM people", now(Date.now() - 30 * DAY));
+// Until sending starts, it can still be stopped.
+const STOPPABLE = "(state = 'scheduled' OR (state = 'sending' AND broadcast IS NULL AND claimed_at IS NULL))";
 const imageNames = body => picturesIn(body).map(i => /^\/images\/([\w.-]+)$/.exec(i.src)?.[1]).filter(Boolean);
 
 export async function desk(env, { method, pathname, searchParams, body, me, takePicture }) {
   const go = `${method} ${pathname}`;
-  if (go === 'GET /api/letters') return { letters: await all(env, 'SELECT * FROM letters'), people: await count(env), me, ready: { sending: !!(env.NEWSLETTER && env.FROM), address: !!env.POSTAL_ADDRESS }, from: env.FROM || '' };
+  if (go === 'GET /api/letters') return { letters: await all(env, 'SELECT * FROM letters'), people: await count(env), me, time: Date.now(), ready: { sending: !!(env.NEWSLETTER && env.FROM), address: !!env.POSTAL_ADDRESS }, from: env.FROM || '' };
   if (go === 'POST /api/letter/save') return saveLetter(env, body, takePicture);
   if (go === 'POST /api/letter/delete') {
     const l = await first(env, 'SELECT body FROM letters WHERE id = ?', String(body.id));
     if (!await run(env, "DELETE FROM letters WHERE id = ? AND rev = ? AND state IN ('draft', 'scheduled')", String(body.id), Number(body.rev))) refuse(CHANGED, 409);
     for (const n of imageNames(l.body)) await run(env, 'DELETE FROM pictures WHERE name = ? AND NOT EXISTS (SELECT 1 FROM letters WHERE instr(body, ?) > 0)', n, `/images/${n}`);
     return { ok: true };
+  }
+  if (go === 'POST /api/letter/cancel') {
+    if (!await run(env, `UPDATE letters SET rev = rev + 1, state = 'draft', send_at = NULL, problem = NULL WHERE id = ? AND ${STOPPABLE}`, String(body.id))) refuse('It’s too late to cancel. This one is already going out.', 409);
+    return { ok: true };
+  }
+  // The screen calls this when its countdown ends, so nobody waits for the timer. If the screen is closed, the timer sends it.
+  if (go === 'POST /api/letter/go') {
+    const find = () => first(env, 'SELECT * FROM letters WHERE id = ?', String(body.id)), l = await find();
+    if (l && env.NEWSLETTER && (l.state === 'sending' || (l.state === 'scheduled' && l.send_at <= now()))) await env.NEWSLETTER.fetch('https://newsletter.internal/').catch(e => console.error('Not prompted', e.message));
+    return { letter: await find(), time: Date.now() };
   }
   if (go === 'POST /api/letter/test') {
     if (!env.NEWSLETTER || !env.FROM) refuse('Sending isn’t set up yet.', 503);
@@ -44,10 +56,10 @@ export async function desk(env, { method, pathname, searchParams, body, me, take
 async function keepPictures(env, md, takePicture) {
   for (const name of imageNames(md)) { const data = await takePicture(name); if (data) await run(env, 'INSERT OR IGNORE INTO pictures (name, data) VALUES (?, ?)', name, data); }
 }
-// `how` is draft, scheduled or now. "Now" means the next five-minute check, which leaves a moment to change your mind.
+// `how` is draft, scheduled or now. "Now" means once the time to cancel is up.
 async function saveLetter(env, { how, from, letter, send_at }, takePicture) {
   if (!['draft', 'scheduled', 'now'].includes(how)) refuse('Nothing was saved, because the screen sent something unexpected.');
-  const l = onlyLetter(letter), at = how === 'scheduled' ? send_at : how === 'now' ? now() : null;
+  const l = onlyLetter(letter), at = how === 'scheduled' ? send_at : how === 'now' ? now(Date.now() + HOLD) : null;
   const wrong = [...(how === 'scheduled' ? badTime(at).map(w => w.replace('goes live', 'goes out')) : []), ...letterProblems(l, how !== 'draft')];
   if (wrong.length) refuse(wrong.join(' '));
   if (how !== 'draft' && !(env.NEWSLETTER && env.FROM)) refuse('Sending isn’t set up yet, so save it as a draft for now.', 503);
