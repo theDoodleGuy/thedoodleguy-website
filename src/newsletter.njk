@@ -6,10 +6,11 @@ metaTitle: "Newsletter"
 description: "Confirm your place on theDoodleGuy newsletter, and see what happens to your email address."
 ---
 <div class="confirm">
-  <h1 class="display">The newsletter</h1>
+  <h1 class="display" id="confirm-title">The newsletter</h1>
   <div id="confirm" data-api="{{ site.newsletter.api }}">
     <p id="confirm-said" role="status">Want it in your inbox? <a href="/#newsletter">Join the list</a>.</p>
     <button id="confirm-go" class="btn btn-ink" type="button" hidden>Yes, sign me up</button>
+    <a id="confirm-next" class="btn btn-outline" href="/blog/" hidden>Read the blog while you wait</a>
   </div>
 
   <h2 class="display">What happens to your address</h2>
@@ -23,10 +24,12 @@ description: "Confirm your place on theDoodleGuy newsletter, and see what happen
     history.replaceState(null, '', location.pathname);
     said.textContent = 'One last press and you’re on the list.'; go.hidden = false;
     go.addEventListener('click', function () {
-      go.disabled = true;
+      go.disabled = true; go.textContent = 'Signing you up…';
       fetch(document.getElementById('confirm').dataset.api + '/confirm', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token: token }) })
-        .then(function (r) { return r.json().then(function (d) { said.textContent = r.ok ? 'You’re on the list. See you in your inbox.' : d.error; go.hidden = r.ok || r.status < 500; go.disabled = false; }); })
-        .catch(function () { said.textContent = 'That didn’t go through. Check your connection and press it again.'; go.disabled = false; });
+        .then(function (r) { return r.json().then(function (d) { said.textContent = r.ok ? 'You’re on the list, and there’s nothing else to do. The next one will land in your inbox.' : d.error; go.hidden = r.ok || (r.status < 500 && r.status !== 429); ready();
+          if (r.ok) { document.getElementById('confirm-title').textContent = 'You’re in!'; document.getElementById('confirm-next').hidden = false; document.getElementById('confirm').classList.add('is-done'); } }); })
+        .catch(function () { said.textContent = 'That didn’t go through. Check your connection and press it again.'; ready(); });
     });
+    function ready() { go.disabled = false; go.textContent = 'Yes, sign me up'; }
   })();
 </script>
