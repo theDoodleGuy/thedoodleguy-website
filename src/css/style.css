@@ -245,3 +245,28 @@ a:focus-visible, button:focus-visible { outline: 3px solid var(--blue); outline-
 .confirm h1 { font-size: clamp(2.2rem, 6vw, 3.4rem); margin-bottom: 18px; }
 .confirm h2 { font-size: 1.5rem; margin: 44px 0 10px; }
 .confirm p { margin-bottom: 14px; }
+
+/* The robot check. Cloudflare's box is a fixed 65px tall (140px when compact) on #FAFAFA, so the frame matches that. */
+.check { display: flex; align-items: center; gap: 14px; flex: 1 0 100%; max-width: 640px; padding-left: 18px; background: #FAFAFA; border: 2.5px solid var(--ink); border-radius: 18px; box-shadow: 4px 4px 0 var(--ink); overflow: hidden; }
+.check:not(.is-open) { position: absolute; width: 200px; height: 0; padding: 0; border: 0; box-shadow: none; opacity: 0; pointer-events: none; }
+.check.is-open { animation: rise .35s ease both; }
+.check-bot { width: 40px; height: 40px; flex-shrink: 0; }
+.check-label { flex: 1 1 0; font-size: 1.35rem; line-height: 1.1; }
+/* Trims the box's own thin outline, so only the frame shows. */
+.check-box { flex: 0 0 300px; overflow: hidden; }
+.check-box > div { margin: -1px; }
+@media (max-width: 640px) {
+  .check { flex-wrap: wrap; gap: 0 12px; padding: 0; }
+  .check-bot { margin: 12px 0 8px 16px; }
+  .check-label { padding: 12px 12px 8px 0; }
+  .check-box { flex: 1 0 100%; }
+}
+@media (max-width: 480px) {
+  .newsletter-card { padding: 36px 24px; }
+  /* Too narrow for the wide box, so the tall one sits beside the words. */
+  .check { flex-wrap: nowrap; padding-left: 14px; }
+  .check-bot { display: none; }
+  .check-label { padding: 0; }
+  .check-box { flex: 0 0 150px; }
+}
+@media (prefers-reduced-motion: reduce) { .check.is-open { animation: none; } }

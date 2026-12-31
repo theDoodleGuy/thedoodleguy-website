@@ -19,7 +19,16 @@
       <input type="email" name="email" placeholder="you@studio.com" aria-label="Email address" autocomplete="email" required>
       <input class="trap" type="text" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
       <button class="btn btn-ink" type="submit">Join the list</button>
-      <div id="newsletter-check"></div>
+      {# Cloudflare draws the tick box itself and it can't be restyled, so this frame makes it part of the card. It opens only if the visitor has to tick it. #}
+      <div class="check" id="newsletter-frame">
+        <svg class="check-bot" viewBox="0 0 48 48" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M9 18 C 18 16, 31 17, 40 16.5 C 41 24, 40.5 32, 39.5 40 C 29 41, 18 40.5, 9.5 41 C 8 33, 8.5 25, 9 18 Z"/>
+          <path d="M24 16.5 C 24.5 13, 23.5 11, 24 8.5 M17.5 34 C 21 35.5, 27 35.5, 31 33.5 M4.5 26 L4.5 32 M44 25 L43.5 31"/>
+          <circle cx="24" cy="6" r="2.4" fill="var(--red)"/><circle cx="17.5" cy="26.5" r="1.8" fill="currentColor"/><circle cx="30.5" cy="26" r="1.8" fill="currentColor"/>
+        </svg>
+        <span class="hand check-label" id="newsletter-check-label" role="status"></span>
+        <div class="check-box"><div id="newsletter-check"></div></div>
+      </div>
     </form>
     <p id="newsletter-said" class="said" role="status"></p>
     <p class="hand note">ps. it's free. your inbox will survive. <a href="/newsletter/">what happens to your address</a></p>
@@ -28,19 +37,23 @@
 <script>
   (function () {
     var form = document.getElementById('newsletter-form'), said = document.getElementById('newsletter-said'), box = document.getElementById('newsletter-check');
+    var frame = document.getElementById('newsletter-frame'), label = document.getElementById('newsletter-check-label');
     var button = form.querySelector('button'), token = '', widget = null, waiting = false;
     // The robot check loads only when someone starts using the form.
     form.addEventListener('focusin', load); form.addEventListener('submit', function (e) { e.preventDefault(); load(); button.disabled = true; button.textContent = 'Joining…'; if (token) send(); else waiting = true; });
     function load() {
       if (widget !== null) return; widget = '';
-      window.newsletterReady = function () { widget = turnstile.render(box, { sitekey: form.dataset.check, appearance: 'interaction-only', callback: function (t) { token = t; if (waiting) { waiting = false; send(); } }, 'expired-callback': function () { token = ''; }, 'error-callback': function () { if (waiting) { waiting = false; done('That didn’t load. Reload the page and try again.'); } } }); };
+      window.newsletterReady = function () { widget = turnstile.render(box, { sitekey: form.dataset.check, appearance: 'interaction-only', theme: 'light', size: matchMedia('(max-width: 480px)').matches ? 'compact' : 'flexible',
+        'before-interactive-callback': function () { frame.classList.add('is-open'); label.textContent = 'you’re not a robot, are you?'; }, 'after-interactive-callback': function () { label.textContent = 'thanks, human.'; },
+        callback: function (t) { token = t; if (waiting) { waiting = false; send(); } }, 'expired-callback': function () { token = ''; }, 'error-callback': function () { if (waiting) { waiting = false; done('That didn’t load. Reload the page and try again.'); } } }); };
       var s = document.createElement('script'); s.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit&onload=newsletterReady';
       s.onerror = function () { widget = null; if (waiting) { waiting = false; done('That didn’t load. Check your connection and try again.'); } }; document.head.append(s);
     }
+    function again() { frame.classList.remove('is-open'); turnstile.reset(widget); }
     function done(words) { said.textContent = words; button.disabled = false; button.textContent = 'Join the list'; }
     function send() {
       var body = JSON.stringify({ email: form.elements.email.value, website: form.elements.website.value, check: token }); token = '';
-      fetch(form.dataset.api + '/join', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: body }).then(function (r) { return r.json().then(function (d) { if (r.ok) form.hidden = true; else turnstile.reset(widget); done(d.message || d.error); }); }).catch(function () { turnstile.reset(widget); done('That didn’t go through. Check your connection and try again.'); });
+      fetch(form.dataset.api + '/join', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: body }).then(function (r) { return r.json().then(function (d) { if (r.ok) form.hidden = true; else again(); done(d.message || d.error); }); }).catch(function () { again(); done('That didn’t go through. Check your connection and try again.'); });
     }
   })();
 </script>
