@@ -31,6 +31,10 @@ A private screen for writing, scheduling, editing and taking down posts, from a 
 - **Scheduling** is checked every five minutes. Times are UK times. If something fails, the post stays scheduled and is tried again.
 - A post with something the typing box can't hold (a table, code, other HTML) is shown as locked, so it can't be damaged.
 
+### How it looks
+
+Everything that makes it look like one particular business is in `admin/public/brand/`: the colours, fonts, corners and shadows (`brand.css`), the name (`brand.mjs`), the logo and the icon. Swap the files in that folder and every screen changes, so the same admin can be given to someone else in their own style. `app.css` holds only the layout.
+
 ### Setting it up
 
 1. Cloudflare Workers Builds: connect this repository, no build command, deploy command `npx wrangler deploy -c admin/wrangler.jsonc`, and watch only `admin/*` and `newsletter/*`. The database is made on the first deploy.
@@ -42,7 +46,7 @@ A private screen for writing, scheduling, editing and taking down posts, from a 
 
 ### Checking it
 
-`npm test` checks the rules, scheduling and that every existing post can be edited without damage. `node test/editor/phone.mjs` runs through the whole thing in a phone-sized browser (needs Playwright). Both use a throwaway copy, never the real site.
+`npm test` checks the rules, scheduling and that every existing post can be edited without damage. `node test/editor/phone.mjs` runs through the whole thing in a phone-sized browser, and `node test/editor/desktop.mjs` looks at every screen on a computer (both need Playwright). They all use a throwaway copy, never the real site.
 
 ## Publishing a new blog post by hand
 

@@ -62,7 +62,7 @@ export async function start({ signedIn = true } = {}) {
   // A pretend site that says which versions it was built from. Tests call built() to finish a rebuild.
   const front = createServer((req, res) => { const css = req.url.startsWith('/css/'), saved = req.url.startsWith('/saved.json'); res.writeHead(css || saved ? 200 : 404, { 'Access-Control-Allow-Origin': '*', 'Content-Type': css ? 'text/css' : 'application/json' }); res.end(css ? readFileSync(join(root, 'src/css/style.css')) : saved ? JSON.stringify(state.up) : ''); });
   await new Promise(ok => front.listen(0, ok));
-  const TYPES = { html: 'text/html; charset=utf-8', css: 'text/css', mjs: 'text/javascript' };
+  const TYPES = { html: 'text/html; charset=utf-8', css: 'text/css', mjs: 'text/javascript', svg: 'image/svg+xml', woff2: 'font/woff2' };
   const env = { ...ACCESS, DB, NEWS, NEWSLETTER: { fetch: (u, i) => (new URL(u).pathname === '/test' ? news.fetch(new Request(u, i), env) : Promise.resolve(new Response('Done'))) }, RESEND_API_KEY: 'r', FROM: 'Me <me@brand.example>', MEDIA_URL: 'https://media.example', GITHUB_TOKEN: 'g', GITHUB_REPO: 'o/r', GITHUB_BRANCH: 'main', SITE_URL: `http://localhost:${front.address().port}`, ASSETS: { fetch: r => { let f = new URL(r.url).pathname; if (f === '/') f = '/index.html'; const file = join(root, 'admin/public', f); return existsSync(file) ? new Response(readFileSync(file), { headers: { 'Content-Type': TYPES[f.split('.').pop()] } }) : new Response('', { status: 404 }); } } };
   const server = createServer(async (req, res) => {
     const chunks = []; for await (const c of req) chunks.push(c);

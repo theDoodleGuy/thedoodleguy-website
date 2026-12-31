@@ -2,11 +2,12 @@
 import { toHtml, toMarkdown } from './markdown.mjs';
 import { h, busy, toast, addPicture, shown } from './ui.mjs';
 import { tidy, ownLink } from './words.mjs';
+import { icon } from './icons.mjs';
 
 // `value` is the Markdown it starts with, and onchange gets the new Markdown. `posts` are the ones that can be linked to.
 // `email` keeps pictures to a kind every email app can show.
 export function typingBox({ value, onchange, posts, pictureName, thing = 'post', email = false }) {
-  const rich = h('div', { class: 'rich post', contenteditable: 'true', role: 'textbox', 'aria-multiline': 'true', 'aria-labelledby': 'words-label', oninput: () => typed(), onpaste: e => {
+  const rich = h('div', { class: 'rich', contenteditable: 'true', role: 'textbox', 'aria-multiline': 'true', 'aria-labelledby': 'words-label', oninput: () => typed(), onpaste: e => {
     e.preventDefault();
     const html = e.clipboardData.getData('text/html');
     if (!html) return void document.execCommand('insertText', false, e.clipboardData.getData('text/plain'));
@@ -63,7 +64,7 @@ export function typingBox({ value, onchange, posts, pictureName, thing = 'post',
   const unlink = h('button', { type: 'button', class: 'small danger', onclick: () => { putBack(); const a = within('a'); if (a) a.replaceWith(...a.childNodes); typed(); closeLink(); } }, 'Remove link');
   const linkBox = h('div', { class: 'link-box', hidden: true }, h('div', { class: 'field' }, h('label', { for: 'link-pick' }, 'Link to one of your posts'), pick), h('div', { class: 'field' }, h('label', { for: 'link-to' }, 'Web address'), address, linkWrong),
     h('div', { class: 'row' }, h('button', { type: 'button', class: 'small', onclick: addLink }, 'Add link'), unlink, h('button', { type: 'button', class: 'small', onclick: closeLink }, 'Cancel')));
-  const linkButton = tool('Link', 'Link', () => {
+  const linkButton = tool([icon('link'), h('span', { class: 'word' }, 'Link')], 'Link', () => {
     const a = within('a'); linkBox.hidden = !linkBox.hidden; unlink.hidden = !a; linkWrong.textContent = '';
     address.value = a?.getAttribute('href') || ''; pick.value = address.value; if (pick.selectedIndex < 0) pick.value = '';
   }, () => within('a'));
@@ -82,7 +83,7 @@ export function typingBox({ value, onchange, posts, pictureName, thing = 'post',
         h('div', { class: 'row' }, h('button', { type: 'button', class: 'small', 'aria-label': `Move picture ${n + 1} up the ${thing}`, onclick: () => move(-1) }, 'Move up'), h('button', { type: 'button', class: 'small', 'aria-label': `Move picture ${n + 1} down the ${thing}`, onclick: () => move(1) }, 'Move down'), h('button', { type: 'button', class: 'small danger', 'aria-label': `Remove picture ${n + 1} from the ${thing}`, onclick: drop }, 'Remove'))));
     }));
   };
-  const insertButton = h('button', { type: 'button', class: 'small', onmousedown: e => e.preventDefault(), onclick: () => insertFile.click() }, 'Picture');
+  const insertButton = h('button', { type: 'button', class: 'small', onmousedown: e => e.preventDefault(), onclick: () => insertFile.click() }, icon('picture'), h('span', { class: 'word' }, 'Picture'));
   const insertFile = h('input', { type: 'file', accept: 'image/*', hidden: true, onchange: async () => {
     const [f] = insertFile.files; insertFile.value = '';
     if (f) await busy(insertButton, 'Adding…', async () => {
@@ -95,8 +96,8 @@ export function typingBox({ value, onchange, posts, pictureName, thing = 'post',
   } });
 
   const bar = h('div', { class: 'bar', role: 'toolbar', 'aria-label': 'Formatting' },
-    tool('Heading', 'Heading', turn('h2'), () => within('h2')), tool('B', 'Bold', does('bold'), is('bold')), tool('I', 'Italic', does('italic'), is('italic')), tool('List', 'Bulleted list', does('insertUnorderedList'), is('insertUnorderedList')), tool('1. 2.', 'Numbered list', does('insertOrderedList'), is('insertOrderedList')), linkButton, insertButton);
+    tool('Heading', 'Heading', turn('h2'), () => within('h2')), tool(h('b', {}, 'B'), 'Bold', does('bold'), is('bold')), tool(h('em', {}, 'I'), 'Italic', does('italic'), is('italic')), tool(icon('bullets'), 'Bulleted list', does('insertUnorderedList'), is('insertUnorderedList')), tool(icon('numbers'), 'Numbered list', does('insertOrderedList'), is('insertOrderedList')), linkButton, insertButton);
   document.addEventListener('selectionchange', remember);
   drawInside();
-  return { rich, parts: [h('div', {}, h('div', { class: 'sticky' }, bar, linkBox), rich), insertFile, inner] };
+  return { rich, parts: [h('div', { class: 'paper' }, h('div', { class: 'sticky' }, bar, linkBox), rich), insertFile, inner] };
 }
