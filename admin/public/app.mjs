@@ -6,6 +6,7 @@ import { icon } from './icons.mjs';
 import { brand } from './brand/brand.mjs';
 import { typingBox } from './editor.mjs';
 import { showLetters, showLetter, showPeople } from './newsletter.mjs';
+import { showTemplate, showTemplates } from './gallery.mjs';
 import { badTime, day, dueWords, fromUk, inWords, nextMorning, toUk } from './schedule.mjs';
 
 const newPost = () => ({ slug: '', title: '', metaTitle: '', description: '', excerpt: '', date: '', pillar: '', readTime: '', body: '', publish_at: null });
@@ -61,6 +62,7 @@ function showPost(source) {
   const state = h('span', { role: 'status' }, kept ? 'Not saved yet' : ''), wrong = h('div', { class: 'wrong', hidden: true, role: 'alert', tabindex: '-1' });
   let timer;
   const keep = () => spare.put(source, { p, from, was: { slug: source.slug, title: source.title } });
+  page.keep = keep;
   const touch = () => { page.dirty = true; state.textContent = 'Not saved yet'; drawButtons(); drawSeen(); clearTimeout(timer); timer = setTimeout(() => { if (page.dirty && main.contains(rich)) keep(); }, 400); };
   const text = (id, label, key, hint, max, tag = 'input') => { const el = h(tag, { id, maxlength: String(max), rows: tag === 'textarea' ? '3' : null, oninput: () => { p[key] = el.value.replace(/\s*\n\s*/g, ' '); touch(); } }); el.value = p[key] || ''; return h('div', { class: 'field' }, h('label', { for: id }, label), el, hint && h('p', { class: 'hint' }, hint)); };
 
@@ -136,6 +138,7 @@ $('.logo img').alt = brand.name;
 for (const a of document.querySelectorAll('.tabs a')) a.prepend(icon(a.dataset.icon));
 function route() {
   if (page.dirty && location.hash !== here) {
+    page.keep?.();
     const to = location.hash || '#/'; history.replaceState(null, '', here || '#/');
     ask('Leave without saving?', 'What you’ve typed is kept in this browser for when you come back.', 'Leave', { no: 'Stay here' }).then(yes => { if (yes) { page.dirty = false; location.hash = to; } });
     return;
@@ -143,11 +146,11 @@ function route() {
   document.querySelector('dialog')?.close();
   page.dirty = false; here = location.hash; spare.follow();
   const [, kind, id] = /^#\/(post|draft)\/([a-z0-9-]+)$/.exec(here) || [], found = kind === 'post' ? blog.live.get(id) : kind && blog.drafts.get(id);
-  const letter = /^#\/letter\/([a-z0-9-]+)$/.exec(here)?.[1];
-  for (const a of document.querySelectorAll('.tabs a')) { if ((a.hash === '#/letters' && /^#\/letter/.test(here)) || (a.hash === '#/people' && here === '#/people') || (a.hash === '#/' && !/^#\/(letter|people)/.test(here))) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); }
-  if (found) showPost(found); else if (here === '#/new') showPost(newPost()); else if (here === '#/letters') showLetters(); else if (letter) showLetter(letter); else if (here === '#/people') showPeople(); else showList();
+  const [, screen, one] = /^#\/(letter|template)\/([a-z0-9-]+)$/.exec(here) || [];
+  for (const a of document.querySelectorAll('.tabs a')) { if ((a.hash === '#/letters' && /^#\/(letter|template)/.test(here)) || (a.hash === '#/people' && here === '#/people') || (a.hash === '#/' && !/^#\/(letter|template|people)/.test(here))) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); }
+  if (found) showPost(found); else if (here === '#/new') showPost(newPost()); else if (here === '#/letters') showLetters(); else if (here === '#/templates') showTemplates(); else if (screen === 'letter') showLetter(one); else if (screen) showTemplate(one); else if (here === '#/people') showPeople(); else showList();
   main.focus({ preventScroll: true });
 }
 addEventListener('hashchange', route);
-addEventListener('beforeunload', e => { if (page.dirty) e.preventDefault(); });
+addEventListener('beforeunload', e => { if (page.dirty) { page.keep?.(); e.preventDefault(); } });
 load().then(route).catch(e => main.replaceChildren(h('div', { class: 'wrong', role: 'alert' }, e.message)));

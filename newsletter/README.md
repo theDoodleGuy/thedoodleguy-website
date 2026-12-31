@@ -4,10 +4,23 @@ Sign-ups, the subscriber list, writing and scheduled sending, all in the blog ma
 
 ## How it fits together
 
-- **`brand.mjs` and `wrangler.jsonc`** hold everything about this brand: name, colours, wording and addresses. To use this on another site, copy this folder and the newsletter files in `admin/public/` (`newsletter`, `letter`, `editor`, `markdown`, `words`, `schedule`), then change those two files.
+- **`admin/public/brand/` and `wrangler.jsonc`** hold everything about this brand: name, colours, wording and addresses. To use this on another site, copy this folder and `admin/`, then change those.
 - **`worker.mjs`** is the public side: joining, confirming, news from Resend and pictures for emails. It also does the sending. It can't see blog drafts and never shows who is on the list.
 - **`desk.mjs`** is the private side, used by the blog manager after its sign-in check.
-- **`post-office.mjs`** talks to Resend. **`letter.mjs`** makes the emails. **`store.mjs`** is the database, which is separate from the blog's.
+- **`post-office.mjs`** talks to Resend. **`letter.mjs`** finishes the emails, using the design files below. **`store.mjs`** is the database, which is separate from the blog's.
+
+## Templates and the editor
+
+A newsletter is a list of blocks (words, banner, picture, story, two stories, button, coloured box, quote, line) and a look (colours, fonts, edges). A template is the same thing with a name. These files are in `admin/public/`:
+
+- **`design.mjs`** says what each block holds and what a design may contain. The Worker checks everything it's sent with it.
+- **`email.mjs`** draws a design. The editor, the little pictures of templates and the real email all use it, so they match.
+- **`templates.mjs`** holds the ready-made templates. Their colours are names from the brand's palette, such as `button` or `link-pale`, so they suit any brand. Add another by adding to the list.
+- **`blocks.mjs`** is the editor, and **`gallery.mjs`** is the templates screens. The owner's own templates are in the newsletter's database.
+
+Grey prompts (`hints`) show only in the editor. Anything left empty isn't sent. A newsletter keeps its own copy of the design, so changing or deleting a template never changes one that's been written. Newsletters from before templates open as one block of words.
+
+To add a kind of block: describe it in `design.mjs` (`BLOCKS`, `MAIN`, `AS_WORDS`), draw it in `email.mjs` (`DRAW`), and give it an icon in `icons.mjs`. The tests then check it reaches both the designed and the text-only email safely.
 
 ## How it behaves
 

@@ -27,9 +27,9 @@ await step('adds people, finds one and removes one', async () => {
 });
 await step('starts one from a blog post, adds a picture and sends a test', async () => {
   await page.click('.tabs >> text=Newsletters'); await press('Write a newsletter'); await page.waitForSelector('#start'); await page.selectOption('#start', 'i-wrote-a-book-in-three-days');
-  assert.match(await page.inputValue('#subject'), /book/); await page.fill('#preview', 'And no, it wasn’t cheating.');
+  assert.match(await page.inputValue('#subject'), /book/); await page.fill('#preview', 'And no, it wasn’t cheating.'); await page.locator('.block-open').nth(1).click();
   await page.click('.rich'); await page.keyboard.press('Control+End'); await page.keyboard.press('Enter'); await press('Heading'); await page.keyboard.type('One thing to try'); await page.keyboard.press('Enter'); await page.keyboard.type('Write the {{{brief}}} first.');
-  await page.setInputFiles('input[type=file]', { name: 'a.png', mimeType: 'image/png', buffer: png }); await page.waitForSelector('#inside-0'); await press('Send now'); await page.waitForSelector('.wrong:not([hidden])'); assert.match(await page.textContent('.wrong'), /picture shows/); await page.fill('#inside-0', 'A blue circle');
+  await page.setInputFiles('.block-edit input[type=file]', { name: 'a.png', mimeType: 'image/png', buffer: png }); await page.waitForSelector('#inside-0'); await press('Send now'); await page.waitForSelector('.wrong:not([hidden])'); assert.match(await page.textContent('.wrong'), /picture shows/); await page.fill('#inside-0', 'A blue circle');
   await shot('2-writing'); await press('Send me a test'); await toast('Test sent to owner@example.com'); const m = s.post.mails.at(-1); assert.match(m.html, /https:\/\/media\.example\/images\/[\w-]+\.jpg/); assert.match(m.html, /href="https?:\/\/[^"]+\/blog\/i-wrote-a-book/); assert.equal(m.html.includes('{{{'), false); assert.equal(letters().length, 0);
 });
 await step('unsaved writing survives the page closing', async () => {

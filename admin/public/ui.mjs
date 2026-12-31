@@ -15,8 +15,8 @@ export function h(tag, attrs = {}, ...kids) {
 }
 export const main = $('#main');
 export const blog = { live: new Map(), drafts: new Map(), site: '', savedAt: '' };
-// Whether the open page has changes that aren't saved.
-export const page = { dirty: false };
+// Whether the open page has changes that aren't saved, and how to keep them in this browser straight away.
+export const page = { dirty: false, keep: null };
 
 export async function api(path, body, type = 'application/json') {
   let r;
@@ -73,6 +73,12 @@ export function progress(p) {
   });
 }
 export function updatingMark(p) { const m = h('span'); return p.oid ? follow(m, () => { m.textContent = isUp(p) ? '' : ' · updating the site…'; }) : m; }
+// Shows a screen once its details arrive, unless the person has moved on by then.
+export const fail = e => main.replaceChildren(h('div', { class: 'wrong', role: 'alert' }, e.message));
+export const post = (path, body) => api(path, JSON.stringify(body));
+export const open = async (path, draw) => { const at = location.hash; main.replaceChildren(h('p', { class: 'quiet' }, 'Loading…')); try { const data = await api(path); if (location.hash === at) draw(data); } catch (e) { if (location.hash === at) fail(e); } };
+// Unsaved newsletters and templates are kept in this browser, so a phone closing the page doesn't lose them.
+export const spare = { get: k => { try { return JSON.parse(localStorage.getItem(`letter:${k}`)); } catch { return null; } }, put: (k, v) => { try { localStorage.setItem(`letter:${k}`, JSON.stringify(v)); } catch { /* full: saving still works */ } }, drop: k => { try { localStorage.removeItem(`letter:${k}`); } catch { /* nothing kept */ } } };
 let toastTimer;
 export function toast(text) { $('#toast').textContent = text; clearTimeout(toastTimer); toastTimer = setTimeout(() => { $('#toast').textContent = ''; }, 7000); }
 export async function busy(button, label, work) {
@@ -87,6 +93,16 @@ export function ask(title, text, yes, { danger = false, no = 'Cancel' } = {}) {
     const box = h('dialog', { 'aria-labelledby': 'ask-title', onclose: () => { box.remove(); answer(box.returnValue === 'yes'); } }, h('h2', { id: 'ask-title' }, title), h('p', {}, text),
       h('div', { class: 'row' }, h('button', { type: 'button', autofocus: true, onclick: () => box.close() }, no), h('button', { type: 'button', class: danger ? 'danger' : 'main', onclick: () => box.close('yes') }, yes)));
     document.body.append(box); box.showModal();
+  });
+}
+// Asks for a few words, such as a name. Answers null if they change their mind.
+export function askWords(title, label, value, yes, max = 60) {
+  document.querySelector('dialog')?.close();
+  return new Promise(answer => {
+    const el = h('input', { id: 'ask-words', maxlength: String(max), autofocus: true, onkeydown: e => { if (e.key === 'Enter') { e.preventDefault(); done(); } } }), done = () => { if (el.value.trim()) box.close('yes'); else el.focus(); };
+    const box = h('dialog', { 'aria-labelledby': 'ask-title', onclose: () => { box.remove(); answer(box.returnValue === 'yes' ? el.value.trim() : null); } }, h('h2', { id: 'ask-title' }, title), h('div', { class: 'field' }, h('label', { for: 'ask-words' }, label), el),
+      h('div', { class: 'row' }, h('button', { type: 'button', onclick: () => box.close() }, 'Cancel'), h('button', { type: 'button', class: 'main', onclick: done }, yes)));
+    el.value = value; document.body.append(box); box.showModal(); el.select();
   });
 }
 

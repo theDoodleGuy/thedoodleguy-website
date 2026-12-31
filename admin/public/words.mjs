@@ -5,6 +5,12 @@ const KEEP = { P: 'p', DIV: 'p', B: 'strong', STRONG: 'strong', I: 'em', EM: 'em
 const inert = document.implementation.createHTMLDocument('');
 const BLOCKS = 'p, div, h1, h2, h3, h4, h5, h6, ul, ol, blockquote, hr';
 export const ownLink = to => to.trim().replace(/^https?:\/\/(www\.)?thedoodleguy\.com(?=\/|$)/i, '').replace(/^$/, '/');
+// What someone typed as a link, made into a whole one. Empty if it can't be a link.
+export function fixLink(typed) {
+  let to = typed.trim() && ownLink(typed);
+  if (/^[^\s@/:]+@[^\s@/]+\.\w+$/.test(to)) to = `mailto:${to}`; else if (/^[\w-]+(\.[\w-]+)+(\/|$)/.test(to)) to = `https://${to}`;
+  return /^(https?:\/\/[^\s"<>]+\.|mailto:|\/(?!\/))[^\s"<>]*$/i.test(to) ? to : '';
+}
 
 export function tidy(root) {
   const document = inert;

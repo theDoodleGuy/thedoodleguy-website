@@ -144,6 +144,69 @@ input[type=file]::file-selector-button { font: inherit; font-weight: 700; min-he
 .seen b { font-size: 1.05rem; margin: 2px 0; }
 .seen .cut { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 
+/* ---------- the design editor ---------- */
+.label { display: block; font-weight: 700; margin: 0 0 6px; }
+.canvas-top { display: flex; gap: 12px; align-items: center; justify-content: space-between; min-height: 44px; margin: 0 0 8px; }
+.canvas-top .hint { margin: 0; }
+.sizes { display: none; flex-wrap: nowrap; }
+/* The email's own letters are set inside it. These are for what sits between its parts. */
+.canvas { display: block; border: var(--edge) solid var(--ink); border-radius: var(--round); overflow: clip; font: 17px/1.5 var(--font-text); }
+.canvas.narrow { max-width: 390px; margin: 0 auto; }
+.block { position: relative; font: 17px/1.5 var(--font-text); color: var(--ink); text-align: left; }
+.block-view { min-height: 24px; }
+.block-open { position: absolute; inset: 0; z-index: 1; width: 100%; min-height: 0; padding: 0; border: 0; border-radius: 0; background: none; }
+.block-open:not(:disabled):hover { transform: none; box-shadow: inset 0 0 0 3px var(--action); }
+.block-open:focus-visible { outline-offset: -3px; }
+.grip { display: none; }
+.block.moving { opacity: .4; }
+.block.above::before, .block.below::after { content: ""; position: absolute; inset: -3px 0 auto; z-index: 2; height: 6px; background: var(--action); }
+.block.below::after { inset: auto 0 -3px; }
+.block.opened { box-shadow: inset 0 0 0 3px var(--action); }
+.block.opened .block-open, .block.opened .grip { display: none; }
+.block.opened:has(> .block-edit .rich):not(:has(> .block-edit input[id^=block])) > .block-view { display: none; }
+.block-edit { padding: 14px 16px 18px; background: var(--wash); border: 3px solid var(--action); }
+.block-edit:focus-visible { outline: none; }
+.block-tools { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 0 0 14px; }
+.block-tools h2 { flex: 1 1 auto; margin: 0; }
+.block-tools button { min-width: 44px; padding: 6px 10px; }
+.block-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 0 14px; }
+.block-form > :not(.for-choice) { grid-column: 1 / -1; }
+.block-edit .field { margin-bottom: 18px; }
+.block-edit .for-link select { margin-top: 8px; }
+.block-edit .for-picture img { width: 88px; height: 66px; object-fit: cover; border-radius: 8px; }
+.block-edit .rich { min-height: 160px; padding: 18px; }
+.block-edit .hint { margin: 0 0 10px; }
+.block-edit .hint:empty { display: none; }
+.block-edit .bad { margin: 6px 0 0; }
+.add { width: 100%; margin: 14px 0 0; border-style: dashed; }
+.add + .hint { margin-bottom: 18px; }
+dialog.wide { width: min(620px, calc(100vw - 32px)); }
+.kinds { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 8px; margin: 14px 0 20px; }
+.kinds button { justify-content: flex-start; gap: 14px; padding: 10px 14px; border-width: 1.5px; border-radius: 12px; text-align: left; }
+.kinds .icon { width: 28px; height: 28px; stroke-width: 1.6; color: var(--action); }
+.kinds small { display: block; margin-top: 2px; font-size: 14px; font-weight: 400; color: var(--quiet); }
+summary { font-size: 1.15rem; font-weight: 800; cursor: pointer; }
+details[open] summary { margin-bottom: 14px; }
+.swatches { display: flex; flex-wrap: wrap; gap: 6px; }
+.swatch, .swatches input[type=color] { width: 44px; min-width: 0; min-height: 44px; height: 44px; padding: 0; border: 1.5px solid var(--field); border-radius: 50%; }
+.swatches input[type=color] { flex: none; padding: 9px; background: conic-gradient(#e33, #ec3, #3b5, #3ce, #44e, #d3c, #e33); cursor: pointer; }
+.swatches input::-webkit-color-swatch-wrapper { padding: 0; }
+.swatches input::-webkit-color-swatch { border: 2px solid #fff; border-radius: 50%; }
+.swatches input::-moz-color-swatch { border: 2px solid #fff; border-radius: 50%; }
+.swatch[aria-pressed=true], .swatches .on { outline: 3px solid var(--action); outline-offset: 2px; }
+
+/* ---------- templates ---------- */
+.part { font: var(--display-weight) 1.4rem/1.2 var(--font-display); margin: 30px 0 14px; }
+.gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr)); gap: 22px; margin: 0; padding: 0; list-style: none; }
+.gallery li { display: flex; flex-direction: column; background: var(--sheet); border: var(--edge) solid var(--ink); border-radius: var(--round); overflow: hidden; }
+.thumb { position: relative; height: 330px; overflow: hidden; border-bottom: var(--edge) solid var(--ink); background: var(--wash); }
+.thumb .email { width: 640px; transform-origin: 0 0; }
+.about { display: flex; flex-direction: column; flex: 1; padding: 16px 18px 18px; }
+.about h3 { font-size: 1.15rem; margin: 0 0 2px; }
+.about h3:not(:has(+ p)) { margin-bottom: 12px; }
+.about .row { margin-top: auto; }
+.about .row > * { padding: 8px 16px; }
+
 /* The countdown after Send now */
 .leaving { max-width: 640px; background: var(--highlight); color: var(--highlight-ink); }
 .leaving .big { font-size: clamp(4rem, 16vw, 6.5rem); line-height: 1; margin: 6px 0 12px; }
@@ -171,6 +234,9 @@ dialog .row { justify-content: flex-end; }
 @media (max-width: 699px) {
   .save [role=status]:not(:empty) { flex: 1 0 100%; }
   #toast { bottom: 128px; }
+  .block-tools { gap: 4px; }
+  .block-tools button { padding: 6px 8px; }
+  .block-edit { padding: 12px 10px 16px; }
   .bar .word { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .bar { justify-content: space-between; flex-wrap: nowrap; }
   .bar button { padding: 6px; min-width: 40px; }
@@ -198,7 +264,13 @@ dialog .row { justify-content: flex-end; }
   .save { position: static; padding: 0; border: 0; background: none; flex-wrap: nowrap; }
   .save [role=status] { margin-right: 6px; white-space: nowrap; }
   .sticky { top: 74px; }
+  .sizes { display: flex; }
   .desk { grid-template-columns: minmax(0, 1fr) 330px; }
   #toast { bottom: 32px; left: 260px; }
+}
+@media (hover: hover) and (pointer: fine) {
+  .grip { position: absolute; top: 50%; left: 0; z-index: 2; display: flex; padding: 8px 2px; margin-top: -20px; border-radius: 0 8px 8px 0; background: var(--action); color: var(--action-ink); cursor: grab; opacity: 0; }
+  .grip .icon { stroke-width: 3.5; }
+  .block:hover .grip { opacity: 1; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
